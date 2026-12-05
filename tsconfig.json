@@ -16,5 +16,19 @@
     "**/*.tsx",
     ".expo/types/**/*.ts",
     "expo-env.d.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "src/components/animated-icon*",
+    "src/components/app-tabs*",
+    "src/constants/theme.ts",
+    "src/app/explore.tsx",
+    "src/components/hint-row.tsx",
+    "src/components/web-badge.tsx",
+    "src/components/external-link.tsx",
+    "src/components/themed-*",
+    "src/components/ui",
+    "src/hooks/use-theme.ts",
+    "src/hooks/use-color-scheme*"
   ]
 }

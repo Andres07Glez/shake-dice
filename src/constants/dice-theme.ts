@@ -1,0 +1,15 @@
+export const Palette = {
+  bgTop: '#0c2a22',
+  bgMid: '#0f3b2f',
+  bgBottom: '#06170f',
+  text: '#f6f1e3',
+  textMuted: 'rgba(246, 241, 227, 0.62)',
+  gold: '#f2c14e',
+  goldDark: '#b8861b',
+  card: 'rgba(255, 255, 255, 0.07)',
+  cardBorder: 'rgba(255, 255, 255, 0.14)',
+  ivoryLight: '#fffdf6',
+  ivoryDark: '#e8dfc9',
+  pip: '#17171b',
+  pipRed: '#c4271f',
+} as const;
