@@ -38,7 +38,7 @@ dados de rol (1) junto con el selector de cantidad de dados (2).
 - [x] Quitar dependencias y assets sobrantes de la plantilla de Expo.
 - [x] Nombre de paquete definitivo: `com.andresglez.dados` (no se puede
       cambiar después de publicar).
-- [ ] Probar un APK real: `npx eas-cli@latest build -p android --profile preview`
+- [ ] Probar un APK real (aplazado hasta tener la v2 para aprovechar el cupo de builds de EAS): `npx eas-cli@latest build -p android --profile preview`
       (Skia, Reanimated 4 y React Compiler; revisar el rendimiento en gama baja).
 - [ ] Ficha de Play Console: ícono 512 px, imagen destacada 1024×500, capturas,
       política de privacidad, formulario de seguridad de datos y clasificación de contenido.
