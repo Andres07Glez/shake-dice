@@ -4,8 +4,8 @@
  * Todas las funciones son worklets: se ejecutan en el hilo de UI de Reanimated.
  *
  * Ejes: x → derecha, y → abajo, z → hacia el espectador.
- * Las matrices internas son column-major (como CSS `matrix3d`); `faceTransform`
- * devuelve la final en row-major, que es lo que espera Skia.
+ * Las matrices internas son column-major (como CSS `matrix3d`); `dieSides`
+ * devuelve las finales en row-major, que es lo que espera Skia.
  *
  * Disposición del dado (caras opuestas suman 7), en el espacio del modelo:
  *   frente(+z)=1, atrás(-z)=6, derecha(+x)=3, izquierda(-x)=4, arriba(-y)=2, abajo(+y)=5
@@ -38,6 +38,15 @@ const LIGHT: Vec3 = [-0.4, -0.7, 0.55];
 
 /** Distancia de la cámara, en múltiplos del tamaño del dado. */
 const CAMERA = 5;
+
+/** Profundidad del "núcleo" interior del cubo, en múltiplos del tamaño (algo menos que 0.5). */
+export const CORE_DEPTH = 0.46;
+
+/**
+ * A partir de esta cantidad de dados se dibujan planos (2D) en lugar de cubos 3D:
+ * con muchos cubos Skia a la vez se nota la bajada de rendimiento.
+ */
+export const FLAT_FROM_COUNT = 4;
 
 export function rollDie(): number {
   return Math.floor(Math.random() * 6) + 1;
@@ -125,19 +134,13 @@ function faceRotation(value: number): Mat {
   }
 }
 
-/**
- * Orientación del cubo SIN cámara ni perspectiva.
- * Orden de aplicación: rotY(guiñada) · rotX · rotZ · cara.
- */
-export function modelMatrix(value: number, rx: number, ry: number, rz: number): Mat {
-  'worklet';
-  return mul(mul(mul(rotY(ry), rotX(rx)), rotZ(rz)), faceRotation(value));
-}
+/** Rotaciones de cada cara (índice = valor - 1). Son constantes: se calculan una sola vez. */
+const FACE_ROT: Mat[] = FACES.map((value) => faceRotation(value));
 
-/** Normal de la cara (en el espacio de la vista) a partir de la matriz de modelo. */
-export function faceNormal(m: Mat): Vec3 {
+/** Orientación del cubo con la cámara: rotX(cámara) · rotY(guiñada) · rotX · rotZ. */
+function baseModel(rx: number, ry: number, rz: number): Mat {
   'worklet';
-  return [m[8], m[9], m[10]];
+  return mul(mul(mul(rotX(TILT_X), rotY(ry)), rotX(rx)), rotZ(rz));
 }
 
 function transpose(m: Mat): Mat {
@@ -151,37 +154,72 @@ function transpose(m: Mat): Mat {
   return out;
 }
 
+/** `m · translate(0, 0, depth)`, ya transpuesta a row-major (lo que espera Skia). */
+function slideAlongZ(m: Mat, depth: number): Mat {
+  'worklet';
+  const out = transpose(m);
+  // La columna 3 (column-major) pasa a ser col3 + depth · col2; en row-major son los
+  // elementos 3, 7, 11 y 15.
+  out[3] = m[12] + depth * m[8];
+  out[7] = m[13] + depth * m[9];
+  out[11] = m[14] + depth * m[10];
+  out[15] = m[15] + depth * m[11];
+  return out;
+}
+
+/** Datos de dibujo de una cara del cubo. */
+export type SideInfo = {
+  /** Matriz (row-major) de la cara exterior, lista para el prop `matrix` de Skia. */
+  face: Mat;
+  /** Matriz (row-major) del núcleo interior de esa cara. */
+  core: Mat;
+  /** Iluminación de la cara según la luz (0–1). */
+  brightness: number;
+  /** 1 si la cara exterior mira hacia la cámara, 0 si es trasera. */
+  faceVisible: number;
+  /** 1 si el núcleo de esa cara es visible, 0 si no. */
+  coreVisible: number;
+};
+
 /**
- * Transformación de una cara del cubo:
- *   traslación a (ox, oy) · perspectiva · cámara · modelo · translateZ(depth)
+ * Transformación de las 6 caras del dado en una sola pasada:
+ *   traslación a (ox, oy) · perspectiva · cámara · modelo · translateZ(profundidad)
  *
- * `depth` es la distancia de la cara al centro (size/2 para la cara visible;
- * algo menos para el "núcleo" interior que tapa los huecos de las esquinas).
- *
- * - `matrix`: row-major, lista para el prop `matrix` de Skia.
- * - `brightness` (0–1): iluminación de la cara según la luz.
- * - `visible` (0|1): si la cara mira hacia la cámara (se descartan las traseras).
+ * La parte común a todas las caras (cámara, giro y perspectiva) se calcula una vez
+ * por dado y cada cara solo añade su rotación fija y su profundidad.
+ * El resultado va en el orden de `FACES` (índice = valor - 1).
  */
-export function faceTransform(
-  value: number,
+export function dieSides(
   rx: number,
   ry: number,
   rz: number,
   size: number,
-  depth: number,
   ox: number,
   oy: number,
-): { matrix: Mat; brightness: number; visible: number } {
+): SideInfo[] {
   'worklet';
-  const model = mul(rotX(TILT_X), modelMatrix(value, rx, ry, rz));
-  const n = faceNormal(model);
-  const dot = n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2];
-  const brightness = Math.min(1, Math.max(0, 0.3 + 0.7 * dot));
-  // Cámara en (0, 0, CAMERA·size): la cara se ve si su normal apunta hacia la cámara.
-  const visible = n[2] * CAMERA * size - depth > 0 ? 1 : 0;
-  const full = mul(
-    mul(mul(translate(ox, oy, 0), perspective(size * CAMERA)), model),
-    translate(0, 0, depth),
-  );
-  return { matrix: transpose(full), brightness, visible };
+  const base = baseModel(rx, ry, rz);
+  const viewport = mul(translate(ox, oy, 0), perspective(size * CAMERA));
+  const faceDepth = size / 2;
+  const coreDepth = size * CORE_DEPTH;
+  const sides: SideInfo[] = [];
+  for (let i = 0; i < 6; i++) {
+    const model = mul(base, FACE_ROT[i]);
+    // Normal de la cara (en el espacio de la vista).
+    const nx = model[8];
+    const ny = model[9];
+    const nz = model[10];
+    const dot = nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2];
+    const toCamera = nz * CAMERA * size;
+    const full = mul(viewport, model);
+    sides.push({
+      face: slideAlongZ(full, faceDepth),
+      core: slideAlongZ(full, coreDepth),
+      brightness: Math.min(1, Math.max(0, 0.3 + 0.7 * dot)),
+      // Cámara en (0, 0, CAMERA·size): la cara se ve si su normal apunta hacia ella.
+      faceVisible: toCamera - faceDepth > 0 ? 1 : 0,
+      coreVisible: toCamera - coreDepth > 0 ? 1 : 0,
+    });
+  }
+  return sides;
 }

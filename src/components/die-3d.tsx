@@ -1,5 +1,4 @@
 import { BlurMask, Canvas, Oval } from '@shopify/react-native-skia';
-import * as Haptics from 'expo-haptics';
 import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 import {
@@ -7,13 +6,15 @@ import {
   useDerivedValue,
   useSharedValue,
   withDelay,
+  withRepeat,
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { DieCore, DieFace } from '@/components/die-face';
-import { FACE_ANGLES, FACES } from '@/lib/dice3d';
+import { dieSides, FACE_ANGLES, FACES } from '@/lib/dice3d';
+import { thump } from '@/lib/haptics';
 
 type Props = {
   size: number;
@@ -25,37 +26,74 @@ type Props = {
   delay?: number;
   /** Vibración al rebotar. */
   haptics?: boolean;
+  /**
+   * Mientras es `true` el dado gira y salta en el aire sin caer. La caída llega con el
+   * siguiente `rollKey`, que lo lleva (desde donde esté) hasta `value`.
+   */
+  shaking?: boolean;
   onLanded?: () => void;
 };
 
 const SPIN_MS = 1450;
 const INITIAL_YAW = 24;
+/** Duración base (ms) de una vuelta completa por eje mientras se agita; cada dado la varía un poco. */
+const TUMBLE_MS = { x: 520, y: 700, z: 910 };
 
-function thump(kind: 'heavy' | 'medium' | 'light') {
-  const style =
-    kind === 'heavy'
-      ? Haptics.ImpactFeedbackStyle.Heavy
-      : kind === 'medium'
-        ? Haptics.ImpactFeedbackStyle.Medium
-        : Haptics.ImpactFeedbackStyle.Light;
-  Haptics.impactAsync(style).catch(() => {});
-}
-
-export function Die3D({ size, value, rollKey, delay = 0, haptics = true, onLanded }: Props) {
+export function Die3D({
+  size,
+  value,
+  rollKey,
+  delay = 0,
+  haptics = true,
+  shaking = false,
+  onLanded,
+}: Props) {
   const [initX, initZ] = FACE_ANGLES[value];
   const rx = useSharedValue(initX);
   const ry = useSharedValue(INITIAL_YAW);
   const rz = useSharedValue(initZ);
   const lift = useSharedValue(0); // altura del salto (px, positivo = arriba)
 
-  // Último ángulo objetivo, para que cada tirada siga girando siempre hacia delante.
-  const target = useRef({ x: initX, y: INITIAL_YAW, z: initZ });
-  const lastKey = useRef(rollKey);
+  // Un dado que se monta con una tirada en curso (`rollKey > 0`) también se lanza, para que no
+  // se quede quieto cuando los demás giran (p. ej. al subir la cantidad de dados).
+  const lastKey = useRef(rollKey > 0 ? rollKey - 1 : rollKey);
+  const wasShaking = useRef(false);
   const landedRef = useRef(onLanded);
   useEffect(() => {
     landedRef.current = onLanded;
   }, [onLanded]);
   const handleLanded = () => landedRef.current?.();
+
+  // Agitando: el dado gira sin parar en los tres ejes y salta en el aire. Una vuelta completa
+  // deja el dado en la misma pose, así que el bucle no da saltos. No hay cleanup: la caída
+  // (siguiente efecto) sustituye estas animaciones partiendo del valor en curso.
+  useEffect(() => {
+    if (!shaking) return;
+    wasShaking.current = true;
+    const tumble = (angle: typeof rx, ms: number) => {
+      const jitter = ms * (0.85 + Math.random() * 0.3);
+      angle.set(
+        withRepeat(
+          withTiming(angle.get() + 360, { duration: jitter, easing: Easing.linear }),
+          -1,
+          false,
+        ),
+      );
+    };
+    tumble(rx, TUMBLE_MS.x);
+    tumble(ry, TUMBLE_MS.y);
+    tumble(rz, TUMBLE_MS.z);
+
+    const hop = (h: number, ms: number) =>
+      withTiming(size * h, { duration: ms, easing: Easing.inOut(Easing.quad) });
+    lift.set(
+      withSequence(
+        withTiming(size * 0.6, { duration: 280, easing: Easing.out(Easing.quad) }),
+        withRepeat(withSequence(hop(0.8, 170), hop(0.45, 170)), -1, false),
+      ),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shaking]);
 
   useEffect(() => {
     if (rollKey === lastKey.current) return;
@@ -63,17 +101,22 @@ export function Die3D({ size, value, rollKey, delay = 0, haptics = true, onLande
 
     const [a, c] = FACE_ANGLES[value];
     const yaw = (Math.random() - 0.5) * 70; // guiñada final aleatoria
+    // Siempre se gira hacia delante desde el ángulo actual (también si venía agitándose).
     const next = (prev: number, base: number, spins: number) =>
       Math.ceil((prev - base) / 360) * 360 + base + 360 * spins;
-    const tx = next(target.current.x, a, 2 + Math.floor(Math.random() * 2));
-    const ty = next(target.current.y, yaw, 1 + Math.floor(Math.random() * 2));
-    const tz = next(target.current.z, c, 1 + Math.floor(Math.random() * 2));
-    target.current = { x: tx, y: ty, z: tz };
+    const tx = next(rx.get(), a, 2 + Math.floor(Math.random() * 2));
+    const ty = next(ry.get(), yaw, 1 + Math.floor(Math.random() * 2));
+    const tz = next(rz.get(), c, 1 + Math.floor(Math.random() * 2));
+
+    // Si venía agitándose no hay retraso: con `withDelay` el dado se quedaría congelado en el aire
+    // hasta que le toque; ya llega desfasado de los demás porque cada uno gira a su ritmo.
+    const wait = wasShaking.current ? 0 : delay;
+    wasShaking.current = false;
 
     const spin = { duration: SPIN_MS, easing: Easing.out(Easing.cubic) };
-    rx.value = withDelay(delay, withTiming(tx, spin));
-    ry.value = withDelay(delay, withTiming(ty, spin));
-    rz.value = withDelay(delay, withTiming(tz, spin));
+    rx.set(withDelay(wait, withTiming(tx, spin)));
+    ry.set(withDelay(wait, withTiming(ty, spin)));
+    rz.set(withDelay(wait, withTiming(tz, spin)));
 
     const up = (h: number, ms: number) =>
       withTiming(size * h, { duration: ms, easing: Easing.out(Easing.quad) });
@@ -85,15 +128,17 @@ export function Die3D({ size, value, rollKey, delay = 0, haptics = true, onLande
         if (last) scheduleOnRN(handleLanded);
       });
 
-    lift.value = withDelay(
-      delay,
-      withSequence(
-        up(0.95, 430),
-        down(430, 'heavy'),
-        up(0.24, 180),
-        down(180, 'medium'),
-        up(0.08, 110),
-        down(110, 'light', true),
+    lift.set(
+      withDelay(
+        wait,
+        withSequence(
+          up(0.95, 430),
+          down(430, 'heavy'),
+          up(0.24, 180),
+          down(180, 'medium'),
+          up(0.08, 110),
+          down(110, 'light', true),
+        ),
       ),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -115,7 +160,9 @@ export function Die3D({ size, value, rollKey, delay = 0, haptics = true, onLande
   const shadowY = useDerivedValue(() => cy + size * 0.45 - shadowH.value / 2);
   const shadowOpacity = useDerivedValue(() => 0.6 * (1 - 0.65 * shadowT.value));
 
-  const faceProps = { size, cx, cy, rx, ry, rz, lift };
+  // La parte común a las 6 caras (giro, cámara, perspectiva) se calcula una vez por dado.
+  const sides = useDerivedValue(() => dieSides(rx.value, ry.value, rz.value, size, cx, cy - lift.value));
+  const faceProps = { size, sides };
 
   return (
     <View style={{ width: boxW, height: boxH }} pointerEvents="none">

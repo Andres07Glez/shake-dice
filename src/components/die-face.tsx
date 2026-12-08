@@ -9,10 +9,10 @@ import {
 import { SharedValue, useDerivedValue } from 'react-native-reanimated';
 
 import { Palette } from '@/constants/dice-theme';
-import { faceTransform } from '@/lib/dice3d';
+import { CORE_DEPTH, SideInfo } from '@/lib/dice3d';
 
 /** Posiciones de los puntos en una cuadrícula 3x3 (0..8, fila por fila). */
-const PIPS: Record<number, number[]> = {
+export const PIPS: Record<number, number[]> = {
   1: [4],
   2: [0, 8],
   3: [0, 4, 8],
@@ -24,23 +24,18 @@ const PIPS: Record<number, number[]> = {
 type Props = {
   value: number;
   size: number;
-  /** Centro del dado dentro del Canvas. */
-  cx: number;
-  cy: number;
-  rx: SharedValue<number>;
-  ry: SharedValue<number>;
-  rz: SharedValue<number>;
-  lift: SharedValue<number>;
+  /** Transformación de las 6 caras, calculada una sola vez por dado (ver `dieSides`). */
+  sides: SharedValue<SideInfo[]>;
 };
 
-function useFace(p: Props, depth: number) {
-  const { value, size, cx, cy, rx, ry, rz, lift } = p;
-  const info = useDerivedValue(() =>
-    faceTransform(value, rx.value, ry.value, rz.value, size, depth, cx, cy - lift.value),
+function useFace(p: Props, part: 'face' | 'core') {
+  const { value, sides } = p;
+  const index = value - 1;
+  const matrix = useDerivedValue(() => sides.value[index][part]);
+  const opacity = useDerivedValue(() =>
+    part === 'face' ? sides.value[index].faceVisible : sides.value[index].coreVisible,
   );
-  const matrix = useDerivedValue(() => info.value.matrix);
-  const opacity = useDerivedValue(() => info.value.visible);
-  const shade = useDerivedValue(() => 0.55 * (1 - info.value.brightness));
+  const shade = useDerivedValue(() => 0.55 * (1 - sides.value[index].brightness));
   return { matrix, opacity, shade };
 }
 
@@ -50,8 +45,8 @@ function useFace(p: Props, depth: number) {
  */
 export function DieCore(props: Props) {
   const { size } = props;
-  const c = size * 0.46;
-  const { matrix, opacity, shade } = useFace(props, c);
+  const c = size * CORE_DEPTH;
+  const { matrix, opacity, shade } = useFace(props, 'core');
   return (
     <Group matrix={matrix} opacity={opacity}>
       <RoundedRect x={-c} y={-c} width={c * 2} height={c * 2} r={size * 0.04} color="#cfc2a2" />
@@ -72,7 +67,7 @@ export function DieFace(props: Props) {
   const { value, size } = props;
   const h = size / 2;
   const radius = size * 0.12;
-  const { matrix, opacity, shade } = useFace(props, h);
+  const { matrix, opacity, shade } = useFace(props, 'face');
 
   const bigPip = value === 1;
   const pipR = size * (bigPip ? 0.135 : 0.095);

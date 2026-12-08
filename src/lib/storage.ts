@@ -2,15 +2,20 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const MODE_KEY = 'dado:mode';
 const HISTORY_KEY = 'dado:history';
-const MAX_HISTORY = 8;
+const MAX_HISTORY = 12;
 
-export type DiceCount = 1 | 2;
+export const MAX_DICE = 6;
+export type DiceCount = 1 | 2 | 3 | 4 | 5 | 6;
 export type RollEntry = { id: number; values: number[] };
+
+export function isDiceCount(n: number): n is DiceCount {
+  return Number.isInteger(n) && n >= 1 && n <= MAX_DICE;
+}
 
 export async function loadMode(): Promise<DiceCount | null> {
   try {
-    const raw = await AsyncStorage.getItem(MODE_KEY);
-    return raw === '1' ? 1 : raw === '2' ? 2 : null;
+    const raw = Number(await AsyncStorage.getItem(MODE_KEY));
+    return isDiceCount(raw) ? raw : null;
   } catch {
     return null;
   }

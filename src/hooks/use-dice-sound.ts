@@ -5,7 +5,10 @@ import { loadMuted, saveMuted } from '@/lib/storage';
 
 const SOURCE = require('@/assets/audios/sonido-dado.mp3');
 
-/** Sonido de dados: `play()` lo reproduce desde el inicio; el silencio se recuerda entre sesiones. */
+/**
+ * Sonido de dados: `play()` lo reproduce una vez desde el inicio y `playLoop()` lo repite
+ * (para mientras se agita el teléfono). El silencio se recuerda entre sesiones.
+ */
 export function useDiceSound() {
   const player = useAudioPlayer(SOURCE);
   const [muted, setMuted] = useState(false);
@@ -14,15 +17,34 @@ export function useDiceSound() {
     loadMuted().then(setMuted);
   }, []);
 
-  const play = useCallback(() => {
-    if (muted) return;
+  // Al silenciar, se corta también el sonido que esté sonando (p. ej. el bucle del agitado).
+  useEffect(() => {
+    if (!muted) return;
     try {
-      player.seekTo(0);
-      player.play();
+      player.pause();
     } catch {
-      // si el audio falla, la app sigue funcionando sin sonido
+      // ignorar
     }
   }, [muted, player]);
+
+  const start = useCallback(
+    (loop: boolean) => {
+      if (muted) return;
+      try {
+        // El reproductor es un objeto nativo: `loop` solo se puede cambiar asignándolo.
+        // eslint-disable-next-line react-hooks/immutability
+        player.loop = loop;
+        player.seekTo(0);
+        player.play();
+      } catch {
+        // si el audio falla, la app sigue funcionando sin sonido
+      }
+    },
+    [muted, player],
+  );
+
+  const play = useCallback(() => start(false), [start]);
+  const playLoop = useCallback(() => start(true), [start]);
 
   const toggleMuted = useCallback(() => {
     setMuted((current) => {
@@ -31,5 +53,5 @@ export function useDiceSound() {
     });
   }, []);
 
-  return { play, muted, toggleMuted };
+  return { play, playLoop, muted, toggleMuted };
 }
