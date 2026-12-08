@@ -5,9 +5,11 @@ Ordenadas de mayor a menor impacto frente al esfuerzo.
 
 ## Ideas de funcionalidades
 
-1. **Dados de rol (D&D, Pathfinder):** d4, d6, d8, d10, d12, d20 y d100, con ventaja y
+1. ✅ **Dados de rol (D&D, Pathfinder):** d4, d6, d8, d10, d12, d20 y d100, con ventaja y
    desventaja en el d20 y modificadores tipo `2d6+3`. Es el nicho más grande y con más
-   usuarios que buscan en Play Store.
+   usuarios que buscan en Play Store. Hecho (falta probarlo en el teléfono, ver más abajo):
+   pantalla `src/app/rpg.tsx`, poliedros 3D en `src/components/die-poly.tsx`, geometría en
+   `src/lib/polyhedra.ts`, tipos de dado en `src/lib/dice-kinds.ts` y reglas en `src/lib/rpg.ts`.
 2. ✅ **Más de 2 dados (hasta 6):** sirve para Yahtzee, Risk y Catán. Hecho: selector 1–6 en
    `src/app/index.tsx` y layout por filas en `src/app/roll.tsx`. Probado en un teléfono real
    con Expo Go: tamaños, fluidez y giro de los dados al cambiar la cantidad.
@@ -31,9 +33,12 @@ Ordenadas de mayor a menor impacto frente al esfuerzo.
 **Recomendación:** publicar primero la versión actual ya limpia y, como versión 2, sumar los
 dados de rol (1) junto con el selector de cantidad de dados (2).
 
-**Estado de la v2:** el selector de cantidad (2) y el agitado continuo (9) están hechos. Falta
-la idea 1 (dados de rol): se hará con poliedros 3D reales en Skia, aprovechando que ahora cada
-dado calcula una sola matriz base (`dieSides` en `src/lib/dice3d.ts`). Desde 4 dados
+**Estado de la v2:** el selector de cantidad (2), el agitado continuo (9) y los dados de rol (1)
+están hechos. Los dados de rol son poliedros 3D reales en Skia: cada sólido sale de sus
+vértices (`getPolyhedron`, que halla las caras con la envolvente convexa), se dibujan solo las
+caras que miran a la cámara (son convexos, no hace falta ordenar) y `polySides` en
+`src/lib/dice3d.ts` calcula la matriz de cada cara. El movimiento (agitar, caer, rebotar) se
+extrajo a `src/hooks/use-die-motion.ts` y lo comparten el cubo y los poliedros. Desde 4 dados
 (`FLAT_FROM_COUNT`) se usan dados planos 2D (`src/components/die-2d.tsx`) porque con muchos
 cubos Skia se notaba la bajada de rendimiento. Se probó cachear el arte de las caras como
 `SkPicture`, pero deformaba los cubos y se revirtió. Esta parte quedó cerrada y verificada en
@@ -66,6 +71,16 @@ el teléfono (diciembre de 2026).
 - `tsc`, lint y `expo-doctor` pasaban (20/20) tras alinear versiones con `npx expo install --fix`.
 - `npm audit` reporta 5 vulnerabilidades, todas en herramientas de compilación. No usar
   `npm audit fix --force`: bajaría Expo a la versión 52.
-- Siguiente paso sugerido: dados de rol (d4–d100) como poliedros 3D en Skia, con
-  modificadores y ventaja/desventaja; después presets por juego, traducción a inglés y,
-  con la v2 lista, el APK de `preview` y la ficha de Play Store.
+- Dados de rol (diciembre de 2026): `tsc`, lint y el bundle de Android pasan, y la geometría y las
+  reglas se comprobaron con scripts (caras, planaridad del d10, resultado arriba, texto sin espejo,
+  ventaja, críticos, d100). **Probados en el teléfono con Expo Go y dados por buenos** (el usuario
+  vio bien los dados). Tras la prueba se corrigieron los contadores de `/rpg` (mantener pulsado ya
+  no se queda repitiendo) y el agitado: hacen falta 2 picos seguidos para empezar y, al pasar de
+  agitar a caer, los dados caen desde el aire sin volver a subir y el sonido no se reinicia
+  (antes parecía una segunda tirada). La caída tras agitar sigue siendo algo distinta a la del
+  botón; el usuario lo prefirió así.
+  Decisiones: el d100 son dos d10 (decenas y unidades, máximo 3 tiradas); la ventaja solo existe
+  en el d20 y fija un dado de juego (dos físicos); desde 4 dados físicos se usan fichas planas.
+- Siguiente paso sugerido: probar los dados de rol en el teléfono y ajustar lo que haga falta;
+  después presets por juego, traducción a inglés y, con la v2 lista, el APK de `preview` y la
+  ficha de Play Store.
