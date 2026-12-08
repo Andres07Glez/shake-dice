@@ -1,31 +1,39 @@
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { DIE_2D_BOX, Die2D } from '@/components/die-2d';
-import { Die3D } from '@/components/die-3d';
+import { DIE_2D_BOX } from '@/components/die-2d';
+import { Die } from '@/components/die';
 import { Palette } from '@/constants/dice-theme';
 import { useDiceSound } from '@/hooks/use-dice-sound';
 import { useShake } from '@/hooks/use-shake';
-import { FLAT_FROM_COUNT, rollDie } from '@/lib/dice3d';
+import { rollKind } from '@/lib/dice-kinds';
+import { FLAT_FROM_COUNT } from '@/lib/dice3d';
 import {
-  DiceCount,
-  HISTORY_LIMIT,
-  isDiceCount,
-  loadHistory,
-  RollEntry,
-  saveHistory,
-} from '@/lib/storage';
+  advantageName,
+  evaluateRoll,
+  formatEntry,
+  notation,
+  parseSpec,
+  physicalKinds,
+  RollResult,
+  RollSpec,
+} from '@/lib/rpg';
+import { HISTORY_LIMIT, loadHistory, RollEntry, saveHistory } from '@/lib/storage';
 
-const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
-
-/** Texto de una tirada del historial: "a+b+c=suma", o el número solo si es un dado. */
-const formatEntry = (values: number[]) =>
-  values.length === 1 ? String(values[0]) : `${values.join('+')}=${sum(values)}`;
+/** Desglose bajo el total: "4 + 6 + 3", o "17 (descartado 5) + 2" con ventaja o desventaja. */
+function breakdownOf(spec: RollSpec, result: RollResult): string | null {
+  const mod = spec.modifier === 0 ? '' : spec.modifier > 0 ? `  +  ${spec.modifier}` : `  −  ${-spec.modifier}`;
+  if (result.kept !== null) {
+    return `${result.parts[result.kept]}  (descartado ${result.parts[1 - result.kept]})${mod}`;
+  }
+  if (result.parts.length === 1 && !mod) return null;
+  return result.parts.join('  +  ') + mod;
+}
 
 /**
  * Tamaño del dado y dados por fila: 1, 2 y 3 en una fila (cubos 3D), 4 en 2×2 y 5 y 6 en 3+2 y 3+3
@@ -33,7 +41,7 @@ const formatEntry = (values: number[]) =>
  * `slot` es lo que ocupa cada dado en horizontal, en múltiplos de su tamaño: la caja de `Die3D` mide
  * 1.5, pero con 3 dados se solapa un poco (0.125 a cada lado) para que quepan; la de `Die2D` mide 1.2.
  */
-function layoutFor(count: DiceCount, width: number) {
+function layoutFor(count: number, width: number) {
   if (count === 1) return { dieSize: Math.min(170, width * 0.42), perRow: 1, slot: 1.5 };
   if (count === 2) return { dieSize: Math.min(124, width * 0.29), perRow: 2, slot: 1.5 };
   if (count < FLAT_FROM_COUNT) {
@@ -44,7 +52,8 @@ function layoutFor(count: DiceCount, width: number) {
   return { dieSize: Math.min(count === 4 ? 130 : 108, (width - 40) / (perRow * slot)), perRow, slot };
 }
 
-const INITIAL_VALUES = [5, 3, 1, 4, 2, 6];
+/** Posición (en `values` de cada dado) con la que se muestran los dados antes de la primera tirada. */
+const INITIAL_INDEX = [4, 2, 0, 3, 1, 5];
 
 type Phase = 'idle' | 'shaking' | 'landing';
 
@@ -54,14 +63,25 @@ const SHAKE_COOLDOWN_MS = 1200;
 export default function RollScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { dice } = useLocalSearchParams<{ dice?: string }>();
-  const parsed = Number(dice);
-  const count: DiceCount = isDiceCount(parsed) ? parsed : 1;
+  const { dice, sides, mod, adv } = useLocalSearchParams<{
+    dice?: string;
+    sides?: string;
+    mod?: string;
+    adv?: string;
+  }>();
+  // Sin `sides` es el modo clásico (d6 sueltos); con él, una tirada de rol (ver /rpg).
+  const rpg = sides !== undefined;
+  const spec = useMemo(() => parseSpec({ dice, sides, mod, adv }), [dice, sides, mod, adv]);
+  // Dados físicos que hay en la mesa: el d100 son dos y con ventaja se tiran dos d20.
+  const kinds = useMemo(() => physicalKinds(spec), [spec]);
+  const count = kinds.length;
   const { dieSize, perRow, slot } = layoutFor(count, width);
   const flat = count >= FLAT_FROM_COUNT;
 
   // `values` = hacia dónde se lanzan los dados; `shown` = resultado ya aterrizado.
-  const [values, setValues] = useState<number[]>(() => INITIAL_VALUES.slice(0, count));
+  const [values, setValues] = useState<number[]>(() =>
+    kinds.map((k, i) => k.values[INITIAL_INDEX[i % INITIAL_INDEX.length] % k.values.length]),
+  );
   const [shown, setShown] = useState<number[] | null>(null);
   const [rollKey, setRollKey] = useState(0);
   // idle → (agitando) shaking → landing → idle; el botón salta directamente de idle a landing.
@@ -69,7 +89,7 @@ export default function RollScreen() {
   const rolling = phase !== 'idle';
   const [history, setHistory] = useState<RollEntry[]>([]);
 
-  const { play: playSound, playLoop: playSoundLoop, muted, toggleMuted } = useDiceSound();
+  const { play: playSound, playLoop: playSoundLoop, endLoop: endSoundLoop, muted, toggleMuted } = useDiceSound();
   const phaseRef = useRef<Phase>('idle');
   const ignoreShakeUntil = useRef(0);
   const pending = useRef<number[]>([]);
@@ -89,15 +109,17 @@ export default function RollScreen() {
   }, []);
 
   /** Sortea el resultado y deja caer los dados (con los rebotes de siempre). */
-  const land = useCallback(() => {
-    const next = Array.from({ length: count }, rollDie);
+  const land = useCallback((fromShake = false) => {
+    const next = kinds.map(rollKind);
     pending.current = next;
     landed.current = 0;
     setValues(next);
     setRollKey((k) => k + 1);
     changePhase('landing');
-    playSound();
-  }, [count, changePhase, playSound]);
+    // Viniendo del agitado ya suena el bucle: se deja terminar en lugar de reiniciar el sonido.
+    if (fromShake) endSoundLoop();
+    else playSound();
+  }, [kinds, changePhase, playSound, endSoundLoop]);
 
   // Botón "Lanzar": tirada completa de una vez.
   const roll = useCallback(() => {
@@ -120,7 +142,7 @@ export default function RollScreen() {
 
   const stopShake = useCallback(() => {
     if (phaseRef.current !== 'shaking') return;
-    land();
+    land(true);
   }, [land]);
 
   const handleLanded = useCallback(() => {
@@ -131,13 +153,19 @@ export default function RollScreen() {
     changePhase('idle');
     setShown(result);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    const updated = [{ id: Date.now(), values: result }, ...historyRef.current].slice(0, HISTORY_LIMIT);
+    const entry: RollEntry = rpg
+      ? { id: Date.now(), values: result, sides: spec.sides, modifier: spec.modifier, advantage: spec.advantage }
+      : { id: Date.now(), values: result };
+    const updated = [entry, ...historyRef.current].slice(0, HISTORY_LIMIT);
     historyRef.current = updated;
     setHistory(updated);
     saveHistory(updated);
-  }, [count, changePhase]);
+  }, [count, rpg, spec, changePhase]);
 
   useShake(startShake, stopShake);
+
+  const result = shown ? evaluateRoll(spec, shown) : null;
+  const breakdown = result ? breakdownOf(spec, result) : null;
 
   return (
     <LinearGradient
@@ -153,7 +181,11 @@ export default function RollScreen() {
           <Text style={styles.backText}>‹  Cambiar dados</Text>
         </Pressable>
         <View style={styles.topRight}>
-          <Text style={styles.modeText}>{`${count} ${count === 1 ? 'dado' : 'dados'}`}</Text>
+          <Text style={styles.modeText}>
+            {rpg
+              ? `${notation(spec)}${spec.advantage !== 'none' ? ` · ${advantageName(spec.advantage)}` : ''}`
+              : `${count} ${count === 1 ? 'dado' : 'dados'}`}
+          </Text>
           <Pressable
             onPress={toggleMuted}
             hitSlop={10}
@@ -168,10 +200,17 @@ export default function RollScreen() {
       <View style={styles.table}>
         <View style={styles.felt} />
         <View style={[styles.diceRow, { width: perRow * dieSize * slot + 2 }]}>
-          {values.map((v, i) =>
-            flat ? (
-              <Die2D
-                key={i}
+          {values.map((v, i) => (
+            <View
+              key={i}
+              style={{
+                marginHorizontal: flat ? 0 : -dieSize * ((1.5 - slot) / 2),
+                // Con ventaja o desventaja, el d20 que no cuenta se apaga al aterrizar.
+                opacity: result && result.kept !== null && result.kept !== i ? 0.4 : 1,
+              }}>
+              <Die
+                kind={kinds[i]}
+                flat={flat}
                 size={dieSize}
                 value={v}
                 rollKey={rollKey}
@@ -179,27 +218,23 @@ export default function RollScreen() {
                 delay={i * 130}
                 onLanded={handleLanded}
               />
-            ) : (
-              <View key={i} style={{ marginHorizontal: -dieSize * ((1.5 - slot) / 2) }}>
-                <Die3D
-                  size={dieSize}
-                  value={v}
-                  rollKey={rollKey}
-                  shaking={phase === 'shaking'}
-                  delay={i * 130}
-                  onLanded={handleLanded}
-                />
-              </View>
-            ),
-          )}
+            </View>
+          ))}
         </View>
       </View>
 
       <View style={styles.result} accessibilityLiveRegion="polite">
         {shown ? (
           <Animated.View key={rollKey} entering={ZoomIn.springify().damping(12)} style={styles.resultInner}>
-            <Text style={styles.total}>{sum(shown)}</Text>
-            {count >= 2 && <Text style={styles.breakdown}>{shown.join('  +  ')}</Text>}
+            <Text style={[styles.total, result?.crit === 'max' && styles.totalCrit, result?.crit === 'min' && styles.totalFail]}>
+              {result?.total}
+            </Text>
+            {result?.crit && (
+              <Text style={[styles.critText, result.crit === 'min' && styles.totalFail]}>
+                {result.crit === 'max' ? '¡Crítico!' : '¡Pifia!'}
+              </Text>
+            )}
+            {breakdown && <Text style={styles.breakdown}>{breakdown}</Text>}
           </Animated.View>
         ) : (
           <Text style={styles.placeholder}>{rolling ? '…' : 'Toca lanzar o agita el teléfono'}</Text>
@@ -212,7 +247,7 @@ export default function RollScreen() {
           <View style={styles.chips}>
             {history.slice(0, 6).map((entry, i) => (
               <View key={entry.id} style={[styles.chip, i === 0 && styles.chipFirst]}>
-                <Text style={styles.chipText}>{formatEntry(entry.values)}</Text>
+                <Text style={styles.chipText}>{formatEntry(entry)}</Text>
               </View>
             ))}
           </View>
@@ -267,6 +302,9 @@ const styles = StyleSheet.create({
   result: { minHeight: 96, alignItems: 'center', justifyContent: 'center' },
   resultInner: { alignItems: 'center' },
   total: { color: Palette.text, fontSize: 64, fontWeight: '800', lineHeight: 70 },
+  totalCrit: { color: Palette.gold },
+  totalFail: { color: '#ff7a6e' },
+  critText: { color: Palette.gold, fontSize: 16, fontWeight: '800', letterSpacing: 2 },
   breakdown: {
     color: Palette.textMuted,
     fontSize: 18,

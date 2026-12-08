@@ -129,23 +129,38 @@ export default function SelectScreen() {
         </View>
       </View>
 
-      <Pressable
-        onPress={start}
-        disabled={!selected}
-        accessibilityRole="button"
-        style={({ pressed }) => [
-          styles.cta,
-          !selected && styles.ctaDisabled,
-          pressed && { transform: [{ scale: 0.97 }] },
-        ]}>
-        <LinearGradient
-          colors={selected ? [Palette.gold, Palette.goldDark] : ['#4b5a55', '#3a4642']}
-          style={StyleSheet.absoluteFill}
-        />
-        <Text style={[styles.ctaText, !selected && { color: Palette.textMuted }]}>
-          {selected ? 'Continuar' : 'Elige una opción'}
-        </Text>
-      </Pressable>
+      <View style={styles.actions}>
+        <Pressable
+          onPress={() => router.push('/rpg')}
+          accessibilityRole="button"
+          accessibilityLabel="Dados de rol"
+          style={({ pressed }) => [styles.rpgLink, pressed && { opacity: 0.7 }]}>
+          <Text style={styles.rpgEmoji}>🐉</Text>
+          <View style={styles.rpgText}>
+            <Text style={styles.rpgTitle}>Dados de rol</Text>
+            <Text style={styles.rpgSubtitle}>d4 a d100, modificadores, ventaja y desventaja</Text>
+          </View>
+          <Text style={styles.rpgChevron}>›</Text>
+        </Pressable>
+
+        <Pressable
+          onPress={start}
+          disabled={!selected}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.cta,
+            !selected && styles.ctaDisabled,
+            pressed && { transform: [{ scale: 0.97 }] },
+          ]}>
+          <LinearGradient
+            colors={selected ? [Palette.gold, Palette.goldDark] : ['#4b5a55', '#3a4642']}
+            style={StyleSheet.absoluteFill}
+          />
+          <Text style={[styles.ctaText, !selected && { color: Palette.textMuted }]}>
+            {selected ? 'Continuar' : 'Elige una opción'}
+          </Text>
+        </Pressable>
+      </View>
     </LinearGradient>
   );
 }
@@ -187,6 +202,23 @@ const styles = StyleSheet.create({
   pickerButtonOn: { borderColor: Palette.gold, backgroundColor: Palette.gold },
   pickerText: { color: Palette.text, fontSize: 20, fontWeight: '800' },
   pickerTextOn: { color: '#2b1d00' },
+  actions: { gap: 12 },
+  rpgLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 18,
+    backgroundColor: Palette.card,
+    borderWidth: 1.5,
+    borderColor: Palette.cardBorder,
+  },
+  rpgEmoji: { fontSize: 26 },
+  rpgText: { flex: 1, gap: 2 },
+  rpgTitle: { color: Palette.text, fontSize: 16, fontWeight: '800' },
+  rpgSubtitle: { color: Palette.textMuted, fontSize: 12 },
+  rpgChevron: { color: Palette.gold, fontSize: 28, fontWeight: '700' },
   cta: {
     height: 58,
     borderRadius: 29,
