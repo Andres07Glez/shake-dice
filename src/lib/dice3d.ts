@@ -167,6 +167,63 @@ function slideAlongZ(m: Mat, depth: number): Mat {
   return out;
 }
 
+/** Datos de dibujo de una cara de un poliedro (d4, d8, d10, d12, d20). */
+export type PolySide = {
+  /** Matriz (row-major) de la cara, lista para el prop `matrix` de Skia. */
+  matrix: Mat;
+  /** Iluminación de la cara según la luz (0–1). */
+  brightness: number;
+  /** 1 si la cara mira hacia la cámara, 0 si es trasera. */
+  visible: number;
+};
+
+/**
+ * Transformación de todas las caras de un poliedro convexo en una sola pasada. Como es convexo,
+ * basta con descartar las caras traseras: no hace falta ordenar por profundidad.
+ *
+ * `frames` son los marcos de cada cara (column-major: eje u, eje v, normal y centro, en unidades del
+ * radio del dado = 1) y `dists` la distancia del centro a su plano. `scale` pasa esas unidades a píxeles.
+ * Cada cara se dibuja en coordenadas locales (u, v) en píxeles, con +z saliendo hacia fuera.
+ */
+export function polySides(
+  frames: Mat[],
+  dists: number[],
+  scale: number,
+  rx: number,
+  ry: number,
+  rz: number,
+  size: number,
+  ox: number,
+  oy: number,
+): PolySide[] {
+  'worklet';
+  const base = baseModel(rx, ry, rz);
+  const viewport = mul(translate(ox, oy, 0), perspective(size * CAMERA));
+  const viewBase = mul(viewport, base);
+  const sides: PolySide[] = [];
+  for (let i = 0; i < frames.length; i++) {
+    const f = frames[i];
+    const local = [
+      f[0], f[1], f[2], 0,
+      f[4], f[5], f[6], 0,
+      f[8], f[9], f[10], 0,
+      f[12] * scale, f[13] * scale, f[14] * scale, 1,
+    ];
+    // Normal de la cara en el espacio de la vista (la parte de rotación de `base` por la normal).
+    const nx = base[0] * f[8] + base[4] * f[9] + base[8] * f[10];
+    const ny = base[1] * f[8] + base[5] * f[9] + base[9] * f[10];
+    const nz = base[2] * f[8] + base[6] * f[9] + base[10] * f[10];
+    const dot = nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2];
+    sides.push({
+      matrix: transpose(mul(viewBase, local)),
+      brightness: Math.min(1, Math.max(0, 0.3 + 0.7 * dot)),
+      // Cámara en (0, 0, CAMERA·size): la cara se ve si su normal apunta hacia ella.
+      visible: nz * CAMERA * size - dists[i] * scale > 0 ? 1 : 0,
+    });
+  }
+  return sides;
+}
+
 /** Datos de dibujo de una cara del cubo. */
 export type SideInfo = {
   /** Matriz (row-major) de la cara exterior, lista para el prop `matrix` de Skia. */

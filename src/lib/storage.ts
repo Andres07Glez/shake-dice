@@ -1,12 +1,25 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { Advantage, clampSpec, isAdvantage, isRpgSides, RollSpec } from './rpg';
+
 const MODE_KEY = 'dado:mode';
 const HISTORY_KEY = 'dado:history';
 const MAX_HISTORY = 12;
 
 export const MAX_DICE = 6;
 export type DiceCount = 1 | 2 | 3 | 4 | 5 | 6;
-export type RollEntry = { id: number; values: number[] };
+/**
+ * Tirada del historial. Las de rol guardan además el dado, el modificador y la ventaja; las del
+ * modo clásico (d6 sueltos) no, y así siguen valiendo las que ya estaban guardadas.
+ */
+export type RollEntry = {
+  id: number;
+  /** Valor de cada dado físico (el d100 son dos por tirada: decenas y unidades). */
+  values: number[];
+  sides?: number;
+  modifier?: number;
+  advantage?: Advantage;
+};
 
 export function isDiceCount(n: number): n is DiceCount {
   return Number.isInteger(n) && n >= 1 && n <= MAX_DICE;
@@ -26,6 +39,35 @@ export async function saveMode(mode: DiceCount): Promise<void> {
     await AsyncStorage.setItem(MODE_KEY, String(mode));
   } catch {
     // el almacenamiento es solo una comodidad; ignorar errores
+  }
+}
+
+const RPG_KEY = 'dado:rpg';
+
+/** Última tirada de rol configurada (dado, cantidad, modificador y ventaja). */
+export async function loadRpgSpec(): Promise<RollSpec | null> {
+  try {
+    const raw = await AsyncStorage.getItem(RPG_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    const p = parsed as Partial<RollSpec> | null;
+    if (!p || !isRpgSides(p.sides) || !isAdvantage(p.advantage)) return null;
+    return clampSpec({
+      sides: p.sides,
+      count: Number(p.count) || 1,
+      modifier: Number(p.modifier) || 0,
+      advantage: p.advantage,
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function saveRpgSpec(spec: RollSpec): Promise<void> {
+  try {
+    await AsyncStorage.setItem(RPG_KEY, JSON.stringify(spec));
+  } catch {
+    // ignorar
   }
 }
 
@@ -58,7 +100,10 @@ export async function loadHistory(): Promise<RollEntry[]> {
         (e): e is RollEntry =>
           typeof e?.id === 'number' &&
           Array.isArray(e?.values) &&
-          e.values.every((v: unknown) => typeof v === 'number'),
+          e.values.every((v: unknown) => typeof v === 'number') &&
+          (e.sides === undefined || isRpgSides(e.sides)) &&
+          (e.modifier === undefined || Number.isInteger(e.modifier)) &&
+          (e.advantage === undefined || isAdvantage(e.advantage)),
       )
       .slice(0, MAX_HISTORY);
   } catch {
