@@ -44,6 +44,16 @@ export function useDiceSound() {
   );
 
   const play = useCallback(() => start(false), [start]);
+
+  // Al pasar de agitar a caer el sonido no se reinicia: se deja de repetir y acaba la vuelta en curso.
+  const endLoop = useCallback(() => {
+    try {
+      // eslint-disable-next-line react-hooks/immutability
+      player.loop = false;
+    } catch {
+      // ignorar
+    }
+  }, [player]);
   const playLoop = useCallback(() => start(true), [start]);
 
   const toggleMuted = useCallback(() => {
@@ -53,5 +63,5 @@ export function useDiceSound() {
     });
   }, []);
 
-  return { play, playLoop, muted, toggleMuted };
+  return { play, playLoop, endLoop, muted, toggleMuted };
 }
