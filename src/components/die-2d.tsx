@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -14,12 +14,15 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { PIPS } from '@/components/die-face';
 import { Palette } from '@/constants/dice-theme';
+import { DieKind } from '@/lib/dice-kinds';
 import { thump } from '@/lib/haptics';
 
 type Props = {
   size: number;
-  /** Valor 1–6 con el que debe quedar el dado al terminar la tirada. */
+  /** Valor con el que debe quedar el dado al terminar la tirada (1–6, o el de `kind`). */
   value: number;
+  /** Dado de rol (d4, d8…): se dibuja como ficha con su número. Sin él, el d6 de puntos de siempre. */
+  kind?: DieKind;
   /** Cada vez que cambia (y es > 0) se lanza el dado hacia `value`. */
   rollKey: number;
   /** Retraso en ms antes de empezar (útil para desfasar los dados). */
@@ -39,7 +42,10 @@ const FLICKER_MS = 85;
 /** Momento (ms desde que empieza la caída) en que se fija la cara definitiva: tras el primer bote. */
 const SETTLE_MS = 880;
 
-const randomFace = () => Math.floor(Math.random() * 6) + 1;
+const randomFace = (kind?: DieKind) =>
+  kind
+    ? kind.values[Math.floor(Math.random() * kind.values.length)]
+    : Math.floor(Math.random() * 6) + 1;
 
 /**
  * Dado plano (2D) con el mismo contrato que `Die3D`, pero casi sin coste de dibujo: son vistas
@@ -49,6 +55,7 @@ const randomFace = () => Math.floor(Math.random() * 6) + 1;
 export function Die2D({
   size,
   value,
+  kind,
   rollKey,
   delay = 0,
   haptics = true,
@@ -92,7 +99,7 @@ export function Die2D({
         withRepeat(withSequence(hop(0.55, 160), hop(0.25, 160)), -1, false),
       ),
     );
-    const id = setInterval(() => setFace(randomFace()), FLICKER_MS);
+    const id = setInterval(() => setFace(randomFace(kind)), FLICKER_MS);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shaking]);
@@ -102,15 +109,24 @@ export function Die2D({
     if (rollKey === lastKey.current) return;
     lastKey.current = rollKey;
 
-    // Si venía agitándose no hay retraso: con `withDelay` se quedaría congelado en el aire.
-    const wait = wasShaking.current ? 0 : delay;
+    // Si venía agitándose no hay retraso: con `withDelay` se quedaría congelado en el aire. Además ya
+    // está girando y en el aire, así que cae desde donde está, sin volver a subir ni girar mucho más
+    // rápido, para que agitar y caer se sientan como un solo movimiento.
+    const fromShake = wasShaking.current;
+    const wait = fromShake ? 0 : delay;
     wasShaking.current = false;
 
     const base = (Math.random() - 0.5) * 24; // inclinación final aleatoria
-    const spins = 1 + Math.floor(Math.random() * 2);
+    const spins = fromShake ? 1 : 1 + Math.floor(Math.random() * 2);
     const target = Math.ceil((rot.get() - base) / 360) * 360 + base + 360 * spins;
     rot.set(
-      withDelay(wait, withTiming(target, { duration: SPIN_MS, easing: Easing.out(Easing.cubic) })),
+      withDelay(
+        wait,
+        withTiming(target, {
+          duration: SPIN_MS,
+          easing: fromShake ? Easing.out(Easing.quad) : Easing.out(Easing.cubic),
+        }),
+      ),
     );
 
     const up = (h: number, ms: number) =>
@@ -122,24 +138,19 @@ export function Die2D({
         if (haptics) scheduleOnRN(thump, kind);
         if (last) scheduleOnRN(handleLanded);
       });
-    lift.set(
-      withDelay(
-        wait,
-        withSequence(
-          up(0.5, 430),
-          down(430, 'heavy'),
-          up(0.14, 180),
-          down(180, 'medium'),
-          up(0.05, 110),
-          down(110, 'light', true),
-        ),
-      ),
-    );
+    const steps = [
+      ...(fromShake ? [down(380, 'heavy')] : [up(0.5, 430), down(430, 'heavy')]),
+      up(0.14, 180),
+      down(180, 'medium'),
+      up(0.05, 110),
+      down(110, 'light', true),
+    ];
+    lift.set(withDelay(wait, withSequence(steps[0], ...steps.slice(1))));
 
     // La cara va cambiando mientras rueda y se fija al terminar el primer bote.
     let flicker: ReturnType<typeof setInterval> | undefined;
     const begin = setTimeout(() => {
-      flicker = setInterval(() => setFace(randomFace()), FLICKER_MS);
+      flicker = setInterval(() => setFace(randomFace(kind)), FLICKER_MS);
     }, wait);
     const settle = setTimeout(() => {
       clearInterval(flicker);
@@ -169,6 +180,8 @@ export function Die2D({
     return { opacity: 0.45 * (1 - 0.6 * t), transform: [{ scaleX: 1 - 0.3 * t }] };
   });
 
+  // Los dados de rol (todos menos el d6) llevan su número en lugar de puntos.
+  const numeric = kind !== undefined && kind.shape !== 'cube';
   const bigPip = face === 1;
   const pipR = size * (bigPip ? 0.135 : 0.095);
   const radius = size * 0.2;
@@ -195,7 +208,7 @@ export function Die2D({
         ]}>
         <View style={[styles.body, { borderRadius: radius }]}>
           <LinearGradient
-            colors={[Palette.ivoryLight, Palette.ivoryDark]}
+            colors={numeric ? kind.colors : [Palette.ivoryLight, Palette.ivoryDark]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={StyleSheet.absoluteFill}
@@ -206,7 +219,19 @@ export function Die2D({
             locations={[0, 0.45, 1]}
             style={StyleSheet.absoluteFill}
           />
-          {PIPS[face].map((cell) => {
+          {numeric && (
+            <View style={styles.numberBox}>
+              <Text
+                style={[styles.number, { fontSize: size * (kind.label(face).length > 1 ? 0.4 : 0.5) }]}
+                allowFontScaling={false}>
+                {kind.label(face)}
+              </Text>
+              <Text style={[styles.tag, { fontSize: size * 0.17 }]} allowFontScaling={false}>
+                {`d${kind.sides}`}
+              </Text>
+            </View>
+          )}
+          {!numeric && PIPS[face].map((cell) => {
             const cx = size / 2 + (-0.24 + (cell % 3) * 0.24) * size;
             const cy = size / 2 + (-0.24 + Math.floor(cell / 3) * 0.24) * size;
             return (
@@ -268,6 +293,15 @@ const styles = StyleSheet.create({
   shadow: { position: 'absolute', backgroundColor: 'black' },
   body: { flex: 1, overflow: 'hidden' },
   pip: { position: 'absolute' },
+  numberBox: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  number: {
+    color: '#fffdf6',
+    fontWeight: '800',
+    textShadowColor: 'rgba(0, 0, 0, 0.4)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
+  },
+  tag: { color: 'rgba(255, 253, 246, 0.6)', fontWeight: '700', marginTop: -2 },
   outline: { borderWidth: 1, borderColor: 'rgba(90, 70, 30, 0.4)' },
   edge: { position: 'absolute', borderColor: 'rgba(255, 255, 255, 0.55)' },
 });

@@ -1,0 +1,232 @@
+import {
+  Canvas,
+  Group,
+  LinearGradient,
+  matchFont,
+  Path,
+  Rect,
+  SkFont,
+  Skia,
+  Text as SkiaText,
+  vec,
+} from '@shopify/react-native-skia';
+import { useMemo } from 'react';
+import { Platform, View } from 'react-native';
+import { SharedValue, useDerivedValue } from 'react-native-reanimated';
+
+import { DieShadow } from '@/components/die-shadow';
+import { useDieMotion } from '@/hooks/use-die-motion';
+import { DieKind, getPolyModel, PolyModel } from '@/lib/dice-kinds';
+import { PolySide, polySides } from '@/lib/dice3d';
+import { PolyFace } from '@/lib/polyhedra';
+
+type Props = {
+  kind: DieKind;
+  size: number;
+  /** Valor del dado que debe quedar hacia ARRIBA al terminar la tirada. */
+  value: number;
+  /** Cada vez que cambia (y es > 0) se lanza el dado hacia `value`. */
+  rollKey: number;
+  /** Retraso en ms antes de empezar (útil para desfasar varios dados). */
+  delay?: number;
+  /** Vibración al rebotar. */
+  haptics?: boolean;
+  /** Mientras es `true` el dado gira y salta en el aire sin caer; la caída llega con el siguiente `rollKey`. */
+  shaking?: boolean;
+  onLanded?: () => void;
+};
+
+const FONT_FAMILY = Platform.select({ ios: 'Helvetica', default: 'sans-serif' });
+const TEXT_COLOR = '#fffdf6';
+const SHADE_COLOR = '#1a0f00';
+
+/** Número (o esquina del d4) ya medido y colocado en coordenadas locales de la cara. */
+type Label = {
+  text: string;
+  /** Punto de anclaje y giro del texto (px). */
+  ax: number;
+  ay: number;
+  rotate: number;
+  /** Origen del texto respecto al anclaje, para centrarlo. */
+  tx: number;
+  ty: number;
+  width: number;
+  /** Los 6 y los 9 llevan una raya debajo para no confundirlos al girar el dado. */
+  underline: boolean;
+};
+
+function useLabels(kind: DieKind, model: PolyModel, scale: number, fontSize: number) {
+  return useMemo(() => {
+    const tetra = model.vertexValue !== null;
+    const font = matchFont({ fontFamily: FONT_FAMILY, fontSize, fontWeight: 'bold' });
+    const baseline = fontSize * 0.36; // la mitad de la altura de un dígito, para centrarlo en vertical
+
+    const make = (text: string, ax: number, ay: number, rotate: number): Label => {
+      const width = font.measureText(text).width;
+      return {
+        text,
+        ax,
+        ay,
+        rotate,
+        tx: -width / 2,
+        ty: baseline,
+        width,
+        underline: /[69]$/.test(text),
+      };
+    };
+
+    const labels = model.poly.faces.map((face, i) => {
+      if (!tetra) return [make(kind.label(model.faceValue[i]), 0, 0, 0)];
+      // d4: el número va en cada esquina, con la parte de arriba apuntando al vértice.
+      return face.polygon.map(([u, v], k) => {
+        const dist = Math.hypot(u, v);
+        const value = model.vertexValue![face.vertexIds[k]];
+        return make(kind.label(value), u * 0.56 * scale, v * 0.56 * scale, Math.atan2(u / dist, -v / dist));
+      });
+    });
+    return { font, labels };
+  }, [kind, model, scale, fontSize]);
+}
+
+/** Tamaño de letra con el que el número más ancho cabe en la cara más pequeña. */
+function fitFontSize(kind: DieKind, model: PolyModel, scale: number) {
+  const inradius = Math.min(...model.poly.faces.map((f) => f.inradius)) * scale;
+  if (model.vertexValue) return inradius * 0.7; // d4: números pequeños en las esquinas
+  const ref = matchFont({ fontFamily: FONT_FAMILY, fontSize: 100, fontWeight: 'bold' });
+  const widest = Math.max(...kind.values.map((v) => ref.measureText(kind.label(v)).width));
+  return Math.min(inradius * 1.1, ((inradius * 1.7) / widest) * 100);
+}
+
+type FaceProps = {
+  face: PolyFace;
+  index: number;
+  sides: SharedValue<PolySide[]>;
+  kind: DieKind;
+  scale: number;
+  size: number;
+  font: SkFont;
+  labels: Label[];
+};
+
+function PolyFaceView({ face, index, sides, kind, scale, size, font, labels }: FaceProps) {
+  const matrix = useDerivedValue(() => sides.value[index].matrix);
+  const opacity = useDerivedValue(() => sides.value[index].visible);
+  const shade = useDerivedValue(() => 0.55 * (1 - sides.value[index].brightness));
+
+  const { path, reach } = useMemo(() => {
+    const points = face.polygon.map(([u, v]) => ({ x: u * scale, y: v * scale }));
+    const far = Math.max(...points.map((p) => Math.max(Math.abs(p.x), Math.abs(p.y))));
+    return { path: Skia.PathBuilder.Make().addPoly(points, true).build(), reach: far };
+  }, [face, scale]);
+
+  const outline = Math.max(1, size * 0.022);
+  const lift = Math.max(0.6, size * 0.012); // sombra del número, para que "grabe" la cara
+
+  return (
+    <Group matrix={matrix} opacity={opacity}>
+      <Path path={path}>
+        <LinearGradient start={vec(-reach, -reach)} end={vec(reach, reach)} colors={kind.colors} />
+      </Path>
+      <Path path={path} color={SHADE_COLOR} opacity={shade} />
+
+      {labels.map((label, k) => (
+        <Group
+          key={k}
+          transform={[{ translateX: label.ax }, { translateY: label.ay }, { rotate: label.rotate }]}>
+          <SkiaText x={label.tx + lift} y={label.ty + lift} text={label.text} font={font} color="rgba(0,0,0,0.38)" />
+          <SkiaText x={label.tx} y={label.ty} text={label.text} font={font} color={TEXT_COLOR} />
+          {label.underline && (
+            <Rect
+              x={label.tx}
+              y={label.ty + font.getSize() * 0.12}
+              width={label.width}
+              height={Math.max(1, font.getSize() * 0.07)}
+              color={TEXT_COLOR}
+            />
+          )}
+        </Group>
+      ))}
+
+      {/* Filo oscuro en las aristas, con la unión redondeada para suavizar las esquinas */}
+      <Path
+        path={path}
+        style="stroke"
+        strokeWidth={outline}
+        strokeJoin="round"
+        color="rgba(25, 12, 0, 0.6)"
+      />
+    </Group>
+  );
+}
+
+/**
+ * Dado poliédrico 3D (d4, d8, d10, d12 o d20) con el mismo contrato que `Die3D`: gira mientras se
+ * agita, rebota al caer y se queda con `value` hacia arriba. Solo se dibujan las caras que miran a la
+ * cámara (el sólido es convexo, así que no hay caras que se tapen entre sí).
+ */
+export function DiePoly({
+  kind,
+  size,
+  value,
+  rollKey,
+  delay = 0,
+  haptics = true,
+  shaking = false,
+  onLanded,
+}: Props) {
+  const model = getPolyModel(kind);
+  const { frames, dists } = model;
+  const scale = size * kind.radius;
+
+  const { rx, ry, rz, lift } = useDieMotion({
+    size,
+    angles: model.targets.get(value) ?? [0, 0, 0],
+    rollKey,
+    delay,
+    haptics,
+    shaking,
+    onLanded,
+  });
+
+  // Misma caja y mismo lienzo que el cubo, para que ambos encajen igual en la mesa.
+  const boxW = size * 1.5;
+  const boxH = size * 1.85;
+  const canvasW = size * 1.9;
+  const canvasH = size * 3.1;
+  const cx = canvasW / 2;
+  const cy = size * 2.0;
+
+  const sides = useDerivedValue(() =>
+    polySides(frames, dists, scale, rx.value, ry.value, rz.value, size, cx, cy - lift.value),
+  );
+  const fontSize = useMemo(() => fitFontSize(kind, model, scale), [kind, model, scale]);
+  const { font, labels } = useLabels(kind, model, scale, fontSize);
+
+  return (
+    <View style={{ width: boxW, height: boxH }} pointerEvents="none">
+      <Canvas
+        style={{
+          position: 'absolute',
+          width: canvasW,
+          height: canvasH,
+          left: (boxW - canvasW) / 2,
+          top: boxH / 2 - cy,
+        }}>
+        <DieShadow lift={lift} span={size} cx={cx} cy={cy} ground={model.poly.rest * scale * 0.9} />
+        {model.poly.faces.map((face, i) => (
+          <PolyFaceView
+            key={i}
+            face={face}
+            index={i}
+            sides={sides}
+            kind={kind}
+            scale={scale}
+            size={size}
+            font={font}
+            labels={labels[i]}
+          />
+        ))}
+      </Canvas>
+    </View>
+  );
+}
