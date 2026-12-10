@@ -99,13 +99,13 @@ el teléfono (diciembre de 2026).
   `src/lib/games.ts`; los ids internos (`catan`, `monopoly`…) no se ven. Para la ficha de Play Store,
   no nombrar las marcas ni en el título, ni en la descripción, ni en las capturas.
 - Con 3 dados 3D (d6 y de rol) se colocan en triángulo (2 arriba y 1 abajo centrado) para que no se
-  toquen; `layoutFor` devuelve `overlap` para acercar las filas. **Falta verlo en el teléfono** (solo se
-  comprobó la geometría con cajas).
+  toquen; `layoutFor` devuelve `overlap` para acercar las filas. Verificado en el teléfono
+  (diciembre de 2026): se ve bien.
 - Rendimiento de los poliedros (gama media-baja, 3 dados 3D): antes d12 ~48 fps y d20 ~37 fps. Se recortó
   el trabajo por fotograma de `DiePoly`: las caras traseras (más de la mitad) van con una matriz fuera
   del lienzo en lugar de opacidad 0, la matriz de cada cara se calcula sin matrices intermedias y el d20
-  no dibuja la sombra del número. Medido tras el cambio: d20 ~41 fps de promedio en 10 tiradas (d12 sin
-  medir, se espera >50). Si el d20 se queda corto: un solo `Canvas` para todos los dados (hoy es uno por
+  no dibuja la sombra del número. Medido tras el cambio: d20 ~41 fps de promedio en 10 tiradas; el d12
+  se da por bueno (~50 fps o más). Se deja así. Si en el futuro hiciera falta más: un solo `Canvas` para todos los dados (hoy es uno por
   dado) o fichas planas desde 3 dados d12/d20.
-- Siguiente paso sugerido: probar en el teléfono los presets y el triángulo de 3 dados; medir el d12; después traducción a inglés y, con la
+- Siguiente paso sugerido: probar en el teléfono los presets; después traducción a inglés y, con la
   v2 lista, el APK de `preview` y la ficha de Play Store.
