@@ -30,8 +30,8 @@ export const FACE_ANGLES: Record<number, [number, number]> = {
   5: [0, 180],
 };
 
-/** Cámara mirando desde arriba (~55° de elevación): se ve la cara superior y dos laterales. */
-const TILT_X = -55;
+/** Elevación de la cámara (grados sobre la mesa): ~55° deja ver la cara superior y dos laterales. */
+export const DEFAULT_TILT = 55;
 
 /** Dirección hacia la luz (arriba-izquierda, hacia el espectador). */
 const LIGHT: Vec3 = [-0.4, -0.7, 0.55];
@@ -138,9 +138,9 @@ function faceRotation(value: number): Mat {
 const FACE_ROT: Mat[] = FACES.map((value) => faceRotation(value));
 
 /** Orientación del cubo con la cámara: rotX(cámara) · rotY(guiñada) · rotX · rotZ. */
-function baseModel(rx: number, ry: number, rz: number): Mat {
+function baseModel(rx: number, ry: number, rz: number, tilt: number): Mat {
   'worklet';
-  return mul(mul(mul(rotX(TILT_X), rotY(ry)), rotX(rx)), rotZ(rz));
+  return mul(mul(mul(rotX(-tilt), rotY(ry)), rotX(rx)), rotZ(rz));
 }
 
 function transpose(m: Mat): Mat {
@@ -203,9 +203,10 @@ export function polySides(
   size: number,
   ox: number,
   oy: number,
+  tilt: number = DEFAULT_TILT,
 ): PolySide[] {
   'worklet';
-  const base = baseModel(rx, ry, rz);
+  const base = baseModel(rx, ry, rz, tilt);
   const viewport = mul(translate(ox, oy, 0), perspective(size * CAMERA));
   const v = mul(viewport, base);
   const sides: PolySide[] = [];
@@ -272,7 +273,7 @@ export function dieSides(
   oy: number,
 ): SideInfo[] {
   'worklet';
-  const base = baseModel(rx, ry, rz);
+  const base = baseModel(rx, ry, rz, DEFAULT_TILT);
   const viewport = mul(translate(ox, oy, 0), perspective(size * CAMERA));
   const faceDepth = size / 2;
   const coreDepth = size * CORE_DEPTH;

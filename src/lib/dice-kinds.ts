@@ -20,6 +20,8 @@ export type DieKind = {
   colors: [string, string];
   /** Radio del dado (de su centro al vértice más lejano) en múltiplos de su tamaño. */
   radius: number;
+  /** Elevación de la cámara en grados (por defecto la de `DEFAULT_TILT`). */
+  tilt?: number;
   /** Texto que lleva la cara de ese valor. */
   label: (value: number) => string;
 };
@@ -29,12 +31,19 @@ const range = (from: number, to: number, step = 1) =>
 
 const plain = (value: number) => String(value);
 
+/**
+ * A 55° de elevación las dos caras traseras del d12 quedan casi de canto (el punto crítico del
+ * dodecaedro son ~58°), y según la guiñada con la que cae asoman como una raya o una cara aplastada.
+ * Desde ≥72° se ven siempre la cara de arriba y las cinco laterales, sin ninguna casi de canto.
+ */
+const D12_TILT = 75;
+
 export const KINDS: Record<DieKindId, DieKind> = {
   d4: { id: 'd4', sides: 4, shape: 'tetra', values: range(1, 4), colors: ['#46c28f', '#1d7a57'], radius: 0.8, label: plain },
   d6: { id: 'd6', sides: 6, shape: 'cube', values: range(1, 6), colors: ['#fffdf6', '#e8dfc9'], radius: 0.87, label: plain },
   d8: { id: 'd8', sides: 8, shape: 'octa', values: range(1, 8), colors: ['#5b8ff0', '#2a52b5'], radius: 0.74, label: plain },
   d10: { id: 'd10', sides: 10, shape: 'trapezo', values: range(1, 10), colors: ['#a768e0', '#6a2fa6'], radius: 0.72, label: plain },
-  d12: { id: 'd12', sides: 12, shape: 'dodeca', values: range(1, 12), colors: ['#f09a4c', '#b5560f'], radius: 0.7, label: plain },
+  d12: { id: 'd12', sides: 12, shape: 'dodeca', values: range(1, 12), colors: ['#f09a4c', '#b5560f'], radius: 0.7, tilt: D12_TILT, label: plain },
   d20: { id: 'd20', sides: 20, shape: 'icosa', values: range(1, 20), colors: ['#e0584d', '#a31a14'], radius: 0.7, label: plain },
   // El d100 se tira con dos d10: uno con las decenas (00–90) y otro con las unidades (0–9).
   d100t: {

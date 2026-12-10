@@ -17,7 +17,7 @@ import { SharedValue, useDerivedValue } from 'react-native-reanimated';
 import { DieShadow } from '@/components/die-shadow';
 import { useDieMotion } from '@/hooks/use-die-motion';
 import { DieKind, getPolyModel, PolyModel } from '@/lib/dice-kinds';
-import { PolySide, polySides } from '@/lib/dice3d';
+import { DEFAULT_TILT, PolySide, polySides } from '@/lib/dice3d';
 import { PolyFace } from '@/lib/polyhedra';
 
 type Props = {
@@ -182,6 +182,7 @@ export function DiePoly({
   const model = getPolyModel(kind);
   const { frames, dists } = model;
   const scale = size * kind.radius;
+  const tilt = kind.tilt ?? DEFAULT_TILT;
 
   const { rx, ry, rz, lift } = useDieMotion({
     size,
@@ -202,7 +203,7 @@ export function DiePoly({
   const cy = size * 2.0;
 
   const sides = useDerivedValue(() =>
-    polySides(frames, dists, scale, rx.value, ry.value, rz.value, size, cx, cy - lift.value),
+    polySides(frames, dists, scale, rx.value, ry.value, rz.value, size, cx, cy - lift.value, tilt),
   );
   const fontSize = useMemo(() => fitFontSize(kind, model, scale), [kind, model, scale]);
   const { font, labels } = useLabels(kind, model, scale, fontSize);
