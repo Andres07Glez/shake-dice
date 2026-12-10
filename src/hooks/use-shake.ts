@@ -1,5 +1,6 @@
 import { Accelerometer } from 'expo-sensors';
 import { useEffect, useRef } from 'react';
+import { Platform } from 'react-native';
 
 /** Aceleración (en g) por encima de la cual una muestra cuenta como "agitando". */
 const SHAKE_THRESHOLD = 2.4;
@@ -13,6 +14,11 @@ const UPDATE_INTERVAL_MS = 80;
  */
 const PEAKS_TO_START = 2;
 const PEAK_WINDOW_MS = 500;
+/**
+ * Tiempo (ms) tras aterrizar en el que se ignora el agitado: la vibración de la caída la lee el
+ * acelerómetro como un agitado nuevo y contaría dos tiradas por un solo gesto.
+ */
+export const SHAKE_COOLDOWN_MS = 1200;
 
 /**
  * Detecta el agitado del teléfono como un gesto continuo:
@@ -28,7 +34,8 @@ export function useShake(onStart: () => void, onStop: () => void, enabled = true
   }, [onStart, onStop]);
 
   useEffect(() => {
-    if (!enabled) return;
+    // En la web no hay acelerómetro: sin agitado, solo el botón.
+    if (!enabled || Platform.OS === 'web') return;
     let shaking = false;
     let peaks = 0;
     let firstPeakAt = 0;

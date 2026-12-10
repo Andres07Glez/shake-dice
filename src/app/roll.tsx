@@ -6,11 +6,11 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-na
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { DIE_2D_BOX } from '@/components/die-2d';
+import { INITIAL_INDEX, layoutFor } from '@/components/dice-layout';
 import { Die } from '@/components/die';
 import { Palette } from '@/constants/dice-theme';
 import { useDiceSound } from '@/hooks/use-dice-sound';
-import { useShake } from '@/hooks/use-shake';
+import { SHAKE_COOLDOWN_MS, useShake } from '@/hooks/use-shake';
 import { rollKind } from '@/lib/dice-kinds';
 import { FLAT_FROM_COUNT } from '@/lib/dice3d';
 import {
@@ -35,30 +35,7 @@ function breakdownOf(spec: RollSpec, result: RollResult): string | null {
   return result.parts.join('  +  ') + mod;
 }
 
-/**
- * Tamaño del dado y dados por fila: 1, 2 y 3 en una fila (cubos 3D), 4 en 2×2 y 5 y 6 en 3+2 y 3+3
- * (dados planos, ver `FLAT_FROM_COUNT`).
- * `slot` es lo que ocupa cada dado en horizontal, en múltiplos de su tamaño: la caja de `Die3D` mide
- * 1.5, pero con 3 dados se solapa un poco (0.125 a cada lado) para que quepan; la de `Die2D` mide 1.2.
- */
-function layoutFor(count: number, width: number) {
-  if (count === 1) return { dieSize: Math.min(170, width * 0.42), perRow: 1, slot: 1.5 };
-  if (count === 2) return { dieSize: Math.min(124, width * 0.29), perRow: 2, slot: 1.5 };
-  if (count < FLAT_FROM_COUNT) {
-    return { dieSize: Math.min(100, (width - 40) / (3 * 1.25)), perRow: 3, slot: 1.25 };
-  }
-  const perRow = count === 4 ? 2 : 3;
-  const slot = DIE_2D_BOX.w;
-  return { dieSize: Math.min(count === 4 ? 130 : 108, (width - 40) / (perRow * slot)), perRow, slot };
-}
-
-/** Posición (en `values` de cada dado) con la que se muestran los dados antes de la primera tirada. */
-const INITIAL_INDEX = [4, 2, 0, 3, 1, 5];
-
 type Phase = 'idle' | 'shaking' | 'landing';
-
-/** Tiempo (ms) tras aterrizar en el que se ignora el agitado (lo provocan las vibraciones). */
-const SHAKE_COOLDOWN_MS = 1200;
 
 export default function RollScreen() {
   const insets = useSafeAreaInsets();
@@ -75,7 +52,7 @@ export default function RollScreen() {
   // Dados físicos que hay en la mesa: el d100 son dos y con ventaja se tiran dos d20.
   const kinds = useMemo(() => physicalKinds(spec), [spec]);
   const count = kinds.length;
-  const { dieSize, perRow, slot } = layoutFor(count, width);
+  const { dieSize, perRow, slot, overlap } = layoutFor(count, width);
   const flat = count >= FLAT_FROM_COUNT;
 
   // `values` = hacia dónde se lanzan los dados; `shown` = resultado ya aterrizado.
@@ -205,6 +182,8 @@ export default function RollScreen() {
               key={i}
               style={{
                 marginHorizontal: flat ? 0 : -dieSize * ((1.5 - slot) / 2),
+                // Las filas de abajo se acercan a la de arriba (triángulo de 3 dados).
+                marginTop: i >= perRow ? -dieSize * overlap : 0,
                 // Con ventaja o desventaja, el d20 que no cuenta se apaga al aterrizar.
                 opacity: result && result.kept !== null && result.kept !== i ? 0.4 : 1,
               }}>
