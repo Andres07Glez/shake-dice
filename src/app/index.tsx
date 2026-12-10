@@ -13,9 +13,11 @@ import { DiceCount, loadMode, MAX_DICE, saveMode } from '@/lib/storage';
 
 const OPTIONS = Array.from({ length: MAX_DICE }, (_, i) => (i + 1) as DiceCount);
 
-/** Dados por fila en la vista previa: hasta 3 en una fila y, a partir de 4, repartidos en dos. */
-const previewPerRow = (count: number) => (count <= 3 ? count : count === 4 ? 2 : 3);
-const previewDieSize = (count: number) => (count < FLAT_FROM_COUNT ? 58 : 56);
+/** Dados por fila en la vista previa: 1 y 2 en una fila, 3 en triángulo (2 + 1) y de 4 en adelante repartidos. */
+const previewPerRow = (count: number) => (count <= 2 ? count : count === 3 || count === 4 ? 2 : 3);
+const previewDieSize = (count: number) => (count === 3 ? 52 : count < FLAT_FROM_COUNT ? 58 : 56);
+/** Cuánto se acercan las filas de abajo a la de arriba, en múltiplos del tamaño (solo con cubos 3D). */
+const PREVIEW_OVERLAP = 0.4;
 
 const diceLabel = (count: number) => `${count} ${count === 1 ? 'dado' : 'dados'}`;
 const rangeLabel = (count: number) =>
@@ -91,14 +93,9 @@ export default function SelectScreen() {
                   haptics={false}
                 />
               ) : (
-                <Die3D
-                  key={i}
-                  size={dieSize}
-                  value={v}
-                  rollKey={rollKey}
-                  delay={i * 110}
-                  haptics={false}
-                />
+                <View key={i} style={{ marginTop: i >= perRow ? -dieSize * PREVIEW_OVERLAP : 0 }}>
+                  <Die3D size={dieSize} value={v} rollKey={rollKey} delay={i * 110} haptics={false} />
+                </View>
               ),
             )}
           </View>
@@ -130,18 +127,33 @@ export default function SelectScreen() {
       </View>
 
       <View style={styles.actions}>
-        <Pressable
-          onPress={() => router.push('/rpg')}
-          accessibilityRole="button"
-          accessibilityLabel="Dados de rol"
-          style={({ pressed }) => [styles.rpgLink, pressed && { opacity: 0.7 }]}>
-          <Text style={styles.rpgEmoji}>🐉</Text>
-          <View style={styles.rpgText}>
-            <Text style={styles.rpgTitle}>Dados de rol</Text>
-            <Text style={styles.rpgSubtitle}>d4 a d100, modificadores, ventaja y desventaja</Text>
-          </View>
-          <Text style={styles.rpgChevron}>›</Text>
-        </Pressable>
+        <View style={styles.links}>
+          <Pressable
+            onPress={() => router.push('/games')}
+            accessibilityRole="button"
+            accessibilityLabel="Juegos de mesa"
+            style={({ pressed }) => [styles.link, pressed && { opacity: 0.7 }]}>
+            <Text style={styles.linkEmoji}>🎲</Text>
+            <View style={styles.linkText}>
+              <Text style={styles.linkTitle}>Juegos</Text>
+              <Text style={styles.linkSubtitle}>Colonos, Generala…</Text>
+            </View>
+            <Text style={styles.linkChevron}>›</Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => router.push('/rpg')}
+            accessibilityRole="button"
+            accessibilityLabel="Dados de rol"
+            style={({ pressed }) => [styles.link, pressed && { opacity: 0.7 }]}>
+            <Text style={styles.linkEmoji}>🐉</Text>
+            <View style={styles.linkText}>
+              <Text style={styles.linkTitle}>Rol</Text>
+              <Text style={styles.linkSubtitle}>d4 a d100</Text>
+            </View>
+            <Text style={styles.linkChevron}>›</Text>
+          </Pressable>
+        </View>
 
         <Pressable
           onPress={start}
@@ -203,22 +215,24 @@ const styles = StyleSheet.create({
   pickerText: { color: Palette.text, fontSize: 20, fontWeight: '800' },
   pickerTextOn: { color: '#2b1d00' },
   actions: { gap: 12 },
-  rpgLink: {
+  links: { flexDirection: 'row', gap: 12 },
+  link: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 8,
     paddingVertical: 12,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     borderRadius: 18,
     backgroundColor: Palette.card,
     borderWidth: 1.5,
     borderColor: Palette.cardBorder,
   },
-  rpgEmoji: { fontSize: 26 },
-  rpgText: { flex: 1, gap: 2 },
-  rpgTitle: { color: Palette.text, fontSize: 16, fontWeight: '800' },
-  rpgSubtitle: { color: Palette.textMuted, fontSize: 12 },
-  rpgChevron: { color: Palette.gold, fontSize: 28, fontWeight: '700' },
+  linkEmoji: { fontSize: 24 },
+  linkText: { flex: 1, gap: 2 },
+  linkTitle: { color: Palette.text, fontSize: 16, fontWeight: '800' },
+  linkSubtitle: { color: Palette.textMuted, fontSize: 11 },
+  linkChevron: { color: Palette.gold, fontSize: 26, fontWeight: '700' },
   cta: {
     height: 58,
     borderRadius: 29,

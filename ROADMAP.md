@@ -13,8 +13,11 @@ Ordenadas de mayor a menor impacto frente al esfuerzo.
 2. ✅ **Más de 2 dados (hasta 6):** sirve para Yahtzee, Risk y Catán. Hecho: selector 1–6 en
    `src/app/index.tsx` y layout por filas en `src/app/roll.tsx`. Probado en un teléfono real
    con Expo Go: tamaños, fluidez y giro de los dados al cambiar la cantidad.
-3. **Presets por juego:** Catán (2d6), Monopoly (2d6 con aviso de dobles), Yahtzee
-   (5 dados con retener y relanzar) y Farkle.
+3. ✅ **Presets por juego:** Catán (2d6), Monopoly (2d6 con aviso de dobles), Yahtzee
+   (5 dados con retener y relanzar) y Farkle. Hecho (falta probarlo en el teléfono): lista en
+   `src/app/games.tsx`, mesa en `src/app/game.tsx`, dados con retención en
+   `src/components/hold-dice.tsx`, paneles de resultado en `src/components/game-panels.tsx` y
+   reglas en `src/lib/games.ts`.
 4. **Dados con símbolos o personalizados:** caras con texto propio ("¿quién lava los
    platos?"), dado de decisiones sí/no y moneda al aire.
 5. **Modo multijugador local:** turnos con nombres, marcador acumulado y quién va ganando.
@@ -81,6 +84,27 @@ el teléfono (diciembre de 2026).
   botón; el usuario lo prefirió así.
   Decisiones: el d100 son dos d10 (decenas y unidades, máximo 3 tiradas); la ventaja solo existe
   en el d20 y fija un dado de juego (dos físicos); desde 4 dados físicos se usan fichas planas.
-- Siguiente paso sugerido: probar los dados de rol en el teléfono y ajustar lo que haga falta;
-  después presets por juego, traducción a inglés y, con la v2 lista, el APK de `preview` y la
-  ficha de Play Store.
+- Presets por juego (diciembre de 2026): `tsc`, lint y las reglas (probadas con un script: puntos de
+  Farkle, jugadas de Yahtzee, puntos de las fichas de Catán) pasan, y los flujos de Farkle, Yahtzee,
+  Catán y Monopoly se vieron funcionando en la versión web. **Sin probar en el teléfono**: cubos 3D de
+  Catán y Monopoly, agitado y vibraciones. Decisiones: cada dado tiene su `rollKey`, así que al
+  relanzar solo se mueven los sueltos; en Farkle lo retenido se fija en cada tirada (`FIJO`) y todos
+  los dados retenidos tienen que puntuar (si no, el botón se desactiva); con los 6 puntuando se vuelve
+  a tirar con todos (dados calientes); Yahtzee enseña la mejor jugada y las demás que valen; Monopoly
+  manda a la cárcel con 3 dobles seguidos. Quedan fuera a propósito el marcador y el multijugador (ver 5).
+  `useShake` ya no toca el acelerómetro en la web (antes fallaba al abrir una tirada ahí); los cubos
+  Skia siguen sin dibujarse en la web (falta CanvasKit), así que allí solo se ven los dados planos.
+- Nombres: Catán, Monopoly y Yahtzee son marcas registradas de terceros, así que la app usa nombres
+  genéricos: Colonos, Bienes raíces y Generala; Farkle conserva su nombre (es un juego tradicional). Están en `GAMES`, en
+  `src/lib/games.ts`; los ids internos (`catan`, `monopoly`…) no se ven. Para la ficha de Play Store,
+  no nombrar las marcas ni en el título, ni en la descripción, ni en las capturas.
+- Con 3 dados 3D (d6 y de rol) se colocan en triángulo (2 arriba y 1 abajo centrado) para que no se
+  toquen; `layoutFor` devuelve `overlap` para acercar las filas.
+- Rendimiento de los poliedros (prueba en gama media-baja, 3 dados 3D): d12 ~48 fps, d20 ~37 fps.
+  Se recortó el trabajo por fotograma de `DiePoly`: las caras traseras (más de la mitad) ya no se
+  dibujan (van con una matriz fuera del lienzo en lugar de opacidad 0), la matriz de cada cara se
+  calcula sin matrices intermedias y el d20 no dibuja la sombra del número. **Pendiente medir en el
+  teléfono.** Si no basta: un solo `Canvas` para todos los dados (hoy es uno por dado) o pasar a
+  fichas planas desde 3 dados d12/d20.
+- Siguiente paso sugerido: probar los presets en el teléfono; después traducción a inglés y, con la
+  v2 lista, el APK de `preview` y la ficha de Play Store.
