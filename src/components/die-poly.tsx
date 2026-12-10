@@ -106,11 +106,14 @@ type FaceProps = {
   size: number;
   font: SkFont;
   labels: Label[];
+  /** Dibuja también la sombra del número. Con muchas caras (d20) se omite: ahí se nota poco y cuesta mucho. */
+  engraved: boolean;
 };
 
-function PolyFaceView({ face, index, sides, kind, scale, size, font, labels }: FaceProps) {
+function PolyFaceView({ face, index, sides, kind, scale, size, font, labels, engraved }: FaceProps) {
+  // Las caras traseras llevan una matriz fuera del lienzo (ver `HIDDEN_MATRIX`), así que no hace falta
+  // una opacidad aparte: Skia descarta sus trazos sin dibujarlos.
   const matrix = useDerivedValue(() => sides.value[index].matrix);
-  const opacity = useDerivedValue(() => sides.value[index].visible);
   const shade = useDerivedValue(() => 0.55 * (1 - sides.value[index].brightness));
 
   const { path, reach } = useMemo(() => {
@@ -123,7 +126,7 @@ function PolyFaceView({ face, index, sides, kind, scale, size, font, labels }: F
   const lift = Math.max(0.6, size * 0.012); // sombra del número, para que "grabe" la cara
 
   return (
-    <Group matrix={matrix} opacity={opacity}>
+    <Group matrix={matrix}>
       <Path path={path}>
         <LinearGradient start={vec(-reach, -reach)} end={vec(reach, reach)} colors={kind.colors} />
       </Path>
@@ -133,7 +136,9 @@ function PolyFaceView({ face, index, sides, kind, scale, size, font, labels }: F
         <Group
           key={k}
           transform={[{ translateX: label.ax }, { translateY: label.ay }, { rotate: label.rotate }]}>
-          <SkiaText x={label.tx + lift} y={label.ty + lift} text={label.text} font={font} color="rgba(0,0,0,0.38)" />
+          {engraved && (
+            <SkiaText x={label.tx + lift} y={label.ty + lift} text={label.text} font={font} color="rgba(0,0,0,0.38)" />
+          )}
           <SkiaText x={label.tx} y={label.ty} text={label.text} font={font} color={TEXT_COLOR} />
           {label.underline && (
             <Rect
@@ -201,6 +206,7 @@ export function DiePoly({
   );
   const fontSize = useMemo(() => fitFontSize(kind, model, scale), [kind, model, scale]);
   const { font, labels } = useLabels(kind, model, scale, fontSize);
+  const engraved = model.poly.faces.length <= 12;
 
   return (
     <View style={{ width: boxW, height: boxH }} pointerEvents="none">
@@ -224,6 +230,7 @@ export function DiePoly({
             size={size}
             font={font}
             labels={labels[i]}
+            engraved={engraved}
           />
         ))}
       </Canvas>

@@ -169,13 +169,18 @@ function slideAlongZ(m: Mat, depth: number): Mat {
 
 /** Datos de dibujo de una cara de un poliedro (d4, d8, d10, d12, d20). */
 export type PolySide = {
-  /** Matriz (row-major) de la cara, lista para el prop `matrix` de Skia. */
+  /** Matriz (row-major) de la cara, lista para el prop `matrix` de Skia. Las caras traseras llevan `HIDDEN_MATRIX`. */
   matrix: Mat;
   /** Iluminación de la cara según la luz (0–1). */
   brightness: number;
-  /** 1 si la cara mira hacia la cámara, 0 si es trasera. */
-  visible: number;
 };
+
+/**
+ * Matriz de las caras traseras: las manda lejos del lienzo para que Skia descarte todo lo que dibujan
+ * (relleno, degradado, números y filo) sin rasterizarlo. Es mucho más barato que dejarlas con opacidad 0,
+ * porque con la opacidad Skia sigue preparando el degradado y los glifos de cada cara oculta.
+ */
+const HIDDEN_MATRIX: Mat = [1, 0, 0, -10000, 0, 1, 0, -10000, 0, 0, 1, 0, 0, 0, 0, 1];
 
 /**
  * Transformación de todas las caras de un poliedro convexo en una sola pasada. Como es convexo,
@@ -184,6 +189,9 @@ export type PolySide = {
  * `frames` son los marcos de cada cara (column-major: eje u, eje v, normal y centro, en unidades del
  * radio del dado = 1) y `dists` la distancia del centro a su plano. `scale` pasa esas unidades a píxeles.
  * Cada cara se dibuja en coordenadas locales (u, v) en píxeles, con +z saliendo hacia fuera.
+ *
+ * Esta función corre en cada fotograma por cada dado, así que solo trabaja las caras visibles (en un d20
+ * son la mitad) y multiplica la matriz de la cara directamente, sin matrices intermedias.
  */
 export function polySides(
   frames: Mat[],
@@ -199,27 +207,36 @@ export function polySides(
   'worklet';
   const base = baseModel(rx, ry, rz);
   const viewport = mul(translate(ox, oy, 0), perspective(size * CAMERA));
-  const viewBase = mul(viewport, base);
+  const v = mul(viewport, base);
   const sides: PolySide[] = [];
   for (let i = 0; i < frames.length; i++) {
     const f = frames[i];
-    const local = [
-      f[0], f[1], f[2], 0,
-      f[4], f[5], f[6], 0,
-      f[8], f[9], f[10], 0,
-      f[12] * scale, f[13] * scale, f[14] * scale, 1,
-    ];
     // Normal de la cara en el espacio de la vista (la parte de rotación de `base` por la normal).
+    const nz = base[2] * f[8] + base[6] * f[9] + base[10] * f[10];
+    // Cámara en (0, 0, CAMERA·size): la cara se ve si su normal apunta hacia ella.
+    if (nz * CAMERA * size - dists[i] * scale <= 0) {
+      sides.push({ matrix: HIDDEN_MATRIX, brightness: 1 });
+      continue;
+    }
     const nx = base[0] * f[8] + base[4] * f[9] + base[8] * f[10];
     const ny = base[1] * f[8] + base[5] * f[9] + base[9] * f[10];
-    const nz = base[2] * f[8] + base[6] * f[9] + base[10] * f[10];
     const dot = nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2];
-    sides.push({
-      matrix: transpose(mul(viewBase, local)),
-      brightness: Math.min(1, Math.max(0, 0.3 + 0.7 * dot)),
-      // Cámara en (0, 0, CAMERA·size): la cara se ve si su normal apunta hacia ella.
-      visible: nz * CAMERA * size - dists[i] * scale > 0 ? 1 : 0,
-    });
+
+    // viewBase · marco de la cara (ejes u, v, normal y centro en píxeles), escrito en row-major.
+    const cx = f[12] * scale;
+    const cy = f[13] * scale;
+    const cz = f[14] * scale;
+    const m: Mat = new Array(16);
+    for (let r = 0; r < 4; r++) {
+      const a = v[r];
+      const b = v[4 + r];
+      const c = v[8 + r];
+      m[r * 4] = a * f[0] + b * f[1] + c * f[2];
+      m[r * 4 + 1] = a * f[4] + b * f[5] + c * f[6];
+      m[r * 4 + 2] = a * f[8] + b * f[9] + c * f[10];
+      m[r * 4 + 3] = a * cx + b * cy + c * cz + v[12 + r];
+    }
+    sides.push({ matrix: m, brightness: Math.min(1, Math.max(0, 0.3 + 0.7 * dot)) });
   }
   return sides;
 }
