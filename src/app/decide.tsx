@@ -3,10 +3,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   TextInput,
@@ -15,7 +16,7 @@ import {
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Die2D } from '@/components/die-2d';
+import { Die } from '@/components/die';
 import { Palette } from '@/constants/dice-theme';
 import { useDiceSound } from '@/hooks/use-dice-sound';
 import { SHAKE_COOLDOWN_MS, useShake } from '@/hooks/use-shake';
@@ -29,17 +30,23 @@ import {
   MAX_FACE_LENGTH,
   MAX_FACES,
   MIN_FACES,
-  rollFace,
-  tileKind,
+  optionOf,
+  rollTarget,
+  solidForMode,
+  textKind,
 } from '@/lib/decide';
 import { loadDecide, saveDecide } from '@/lib/storage';
 
 type Phase = 'idle' | 'shaking' | 'landing';
 
-/** Tirada en curso sobre un dado concreto: si el dado cambia (otro modo, otras caras) deja de valer. */
-type Session = { key: string; n: number; target: number; landed: boolean };
+/**
+ * Tirada en curso sobre un dado concreto. `key` es el sólido (otro modo u otra forma = dado nuevo);
+ * `target` es la cara física a la que se lanzó y `texts` las opciones que había: si se editan, el
+ * resultado ya no vale (el dado sigue en pantalla y enseña los textos nuevos).
+ */
+type Session = { key: string; n: number; target: number; landed: boolean; texts: string };
 
-const DIE_SIZE = 130;
+const DIE_SIZE = 118;
 const RECENT_LIMIT = 6;
 
 export default function DecideScreen() {
@@ -54,6 +61,13 @@ export default function DecideScreen() {
   // Las últimas tiradas son de un modo concreto: al cambiar de modo empieza una lista nueva.
   const [history, setHistory] = useState<{ mode: DecideMode; items: string[] }>({ mode: 'coin', items: [] });
   const recent = history.mode === mode ? history.items : [];
+
+  // Teclado: dónde está cada campo (para llevarlo a la vista) y cuál se acaba de añadir (para enfocarlo).
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const editorY = useRef(0);
+  const rowYs = useRef<number[]>([]);
+  const focused = useRef(-1);
+  const [newRow, setNewRow] = useState(-1);
 
   const phaseRef = useRef<Phase>('idle');
   const ignoreShakeUntil = useRef(0);
@@ -82,14 +96,17 @@ export default function DecideScreen() {
           : cleanFaces(custom),
     [mode, custom, t],
   );
-  const kind = useMemo(() => tileKind(mode, labels), [mode, labels]);
+  const solid = useMemo(() => solidForMode(mode, labels.length), [mode, labels.length]);
+  const kind = useMemo(() => textKind(solid, labels), [solid, labels]);
   const canRoll = mode !== 'custom' || canRollFaces(custom);
 
-  // Cambiar de modo o de caras da un dado nuevo (se dibuja con un "?" y sin tirada).
-  const dieKey = `${mode}|${labels.join('\u0001')}`;
+  // Cambiar de modo o de sólido da un dado nuevo; editar los textos solo cambia lo que está escrito en él.
+  const dieKey = `${mode}|${solid.shape}`;
+  const texts = labels.join('\u0001');
   const active = session?.key === dieKey ? session : null;
   const rolling = phase !== 'idle';
-  const result = active?.landed ? labels[active.target] : null;
+  const result =
+    active?.landed && active.texts === texts ? labels[optionOf(active.target, labels.length)] : null;
 
   const changePhase = (next: Phase) => {
     phaseRef.current = next;
@@ -98,7 +115,13 @@ export default function DecideScreen() {
 
   /** Sortea la cara y deja caer el dado. */
   function land(fromShake: boolean) {
-    setSession({ key: dieKey, n: (active?.n ?? 0) + 1, target: rollFace(labels.length), landed: false });
+    setSession({
+      key: dieKey,
+      n: (active?.n ?? 0) + 1,
+      target: rollTarget(labels.length, solid.faces),
+      landed: false,
+      texts,
+    });
     changePhase('landing');
     // Viniendo del agitado ya suena el bucle: se deja terminar en lugar de reiniciar el sonido.
     if (fromShake) endSoundLoop();
@@ -128,7 +151,7 @@ export default function DecideScreen() {
     changePhase('idle');
     setSession((s) => (s ? { ...s, landed: true } : s));
     if (active) {
-      const label = labels[active.target];
+      const label = labels[optionOf(active.target, labels.length)];
       setHistory((h) => ({ mode, items: [label, ...(h.mode === mode ? h.items : [])].slice(0, RECENT_LIMIT) }));
     }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -140,23 +163,38 @@ export default function DecideScreen() {
     Haptics.selectionAsync().catch(() => {});
   }
 
+  /** Lleva el campo que se está editando a la parte de arriba de la zona visible (sobre el teclado). */
+  function revealFocused() {
+    const row = rowYs.current[focused.current];
+    if (row === undefined) scrollRef.current?.scrollToEnd({ animated: true });
+    else scrollRef.current?.scrollTo({ y: Math.max(0, editorY.current + row - 90), animated: true });
+  }
+  // Al abrirse el teclado se acaba de encoger la zona visible: ahí sí se puede colocar el campo.
+  useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidShow', revealFocused);
+    return () => sub.remove();
+  });
+
   const setFace = (index: number, text: string) =>
     setCustom((faces) => faces.map((f, i) => (i === index ? text : f)));
   const addFace = () => {
-    setCustom((faces) => (faces.length < MAX_FACES ? [...faces, ''] : faces));
+    if (custom.length >= MAX_FACES) return;
+    setCustom([...custom, '']);
+    setNewRow(custom.length); // la cara nueva toma el foco: se puede escribir sin tocar nada más
     Haptics.selectionAsync().catch(() => {});
   };
   const removeFace = (index: number) => {
     setCustom((faces) => (faces.length > MIN_FACES ? faces.filter((_, i) => i !== index) : faces));
+    setNewRow(-1);
     Haptics.selectionAsync().catch(() => {});
   };
 
   return (
     <LinearGradient colors={[Palette.bgTop, Palette.bgMid, Palette.bgBottom]} style={styles.screen}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {/* Con la pantalla de borde a borde de Android la ventana no se encoge sola: hace falta el relleno en ambas. */}
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <ScrollView
+          ref={scrollRef}
           style={styles.flex}
           contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}
           keyboardShouldPersistTaps="handled"
@@ -187,11 +225,12 @@ export default function DecideScreen() {
 
           <View style={styles.stage}>
             <View style={styles.felt} />
-            <Die2D
+            <Die
               key={dieKey}
               kind={kind}
+              flat={false}
               size={DIE_SIZE}
-              value={active?.target ?? -1}
+              value={active?.target ?? 0}
               rollKey={active?.n ?? 0}
               shaking={phase === 'shaking'}
               onLanded={handleLanded}
@@ -249,14 +288,20 @@ export default function DecideScreen() {
           </View>
 
           {mode === 'custom' && (
-            <View style={styles.editor}>
+            <View style={styles.editor} onLayout={(e) => (editorY.current = e.nativeEvent.layout.y)}>
               <Text style={styles.sectionLabel}>{t.decide.facesSection}</Text>
               {custom.map((face, i) => (
-                <View key={i} style={styles.faceRow}>
+                <View key={i} style={styles.faceRow} onLayout={(e) => (rowYs.current[i] = e.nativeEvent.layout.y)}>
                   <TextInput
                     value={face}
                     onChangeText={(text) => setFace(i, text)}
-                    onFocus={() => setEditing(true)}
+                    autoFocus={newRow === i}
+                    onFocus={() => {
+                      focused.current = i;
+                      setEditing(true);
+                      // Si el teclado ya está abierto (se salta de un campo a otro) no vuelve a avisar.
+                      if (Keyboard.isVisible()) setTimeout(revealFocused, 60);
+                    }}
                     onBlur={() => setEditing(false)}
                     editable={!rolling}
                     maxLength={MAX_FACE_LENGTH}
@@ -336,7 +381,7 @@ const styles = StyleSheet.create({
   header: { gap: 8 },
   kicker: { color: Palette.gold, fontSize: 12, fontWeight: '700', letterSpacing: 3 },
   title: { color: Palette.text, fontSize: 34, fontWeight: '800', lineHeight: 40 },
-  stage: { height: 210, alignItems: 'center', justifyContent: 'center' },
+  stage: { height: 236, alignItems: 'center', justifyContent: 'center' },
   felt: {
     position: 'absolute',
     width: '110%',
