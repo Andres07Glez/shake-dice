@@ -18,8 +18,19 @@ Ordenadas de mayor a menor impacto frente al esfuerzo.
    `src/app/games.tsx`, mesa en `src/app/game.tsx`, dados con retención en
    `src/components/hold-dice.tsx`, paneles de resultado en `src/components/game-panels.tsx` y
    reglas en `src/lib/games.ts`.
-4. **Dados con símbolos o personalizados:** caras con texto propio ("¿quién lava los
-   platos?"), dado de decisiones sí/no y moneda al aire.
+4. ✅ **Dados de decisión:** moneda al aire, sí/no y un dado con las caras que escribe el usuario
+   (2 a 12 caras de hasta 10 letras; una cara repetida pesa el doble). Hecho (falta probarlo en el
+   teléfono): pantalla `src/app/decide.tsx` y reglas puras en `src/lib/decide.ts`. Todo son sólidos 3D
+   con el motor de poliedros: la moneda es un prisma de 20 lados (`coin`), el sí/no un d20 "oráculo" con
+   caras verdes y rojas, y el personalizado cambia de sólido según las opciones (2 moneda, 3-6 cubo,
+   7-8 octaedro, 9-10 d10, 11-12 d12, 13-20 d20; hasta 20 opciones). Cada texto distinto tiene su color.
+   Como casi nunca hay tantas opciones como caras, se reparten en círculo (`cara % opciones`) y el sorteo
+   elige primero la opción y luego una cara que la lleve, así que es exacto para cualquier número.
+   Se guarda en el teléfono (`dado:decide`). Quedan fuera por ahora: varios dados a la vez y guardar
+   varios dados con nombre. En la web los dados 3D no se pueden ver (falta CanvasKit y `matchFont` no
+   funciona allí): la geometría se comprobó con scripts y una vista SVG calculada con el mismo código.
+   En la pantalla de inicio los tres accesos (Juegos, Rol, Decidir) van en una fila de icono y título;
+   se quitaron los subtítulos para no alargar una pantalla que no tiene scroll.
 5. **Modo multijugador local:** turnos con nombres, marcador acumulado y quién va ganando.
 6. **Personalización:** temas de colores (madera, neón, cristal), volumen y sonidos
    distintos. Buen lugar para monetizar con una compra única "Pro".

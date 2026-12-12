@@ -9,8 +9,11 @@ import type { Polyhedron } from './polyhedra';
 
 export type DieKindId = 'd4' | 'd6' | 'd8' | 'd10' | 'd12' | 'd20' | 'd100t' | 'd100u';
 
+/** Los dados con texto (ver `decide.ts`) tienen un id por sólido: `text-hexa`, `text-coin`… */
+export type TextKindId = `text-${ShapeName}`;
+
 export type DieKind = {
-  id: DieKindId;
+  id: DieKindId | TextKindId;
   /** Caras del dado de juego al que pertenece (el d100 son dos d10: decenas y unidades). */
   sides: number;
   shape: ShapeName | 'cube';
@@ -18,6 +21,10 @@ export type DieKind = {
   values: number[];
   /** Colores [claro, oscuro] del cuerpo del dado. */
   colors: [string, string];
+  /** Color propio de cada cara según su valor (si falta, la cara usa `colors`). Solo en 3D. */
+  faceColors?: Record<number, [string, string]>;
+  /** Anillo grabado cerca del borde de las caras con valor (el de las monedas). Solo en 3D. */
+  ring?: boolean;
   /** Radio del dado (de su centro al vértice más lejano) en múltiplos de su tamaño. */
   radius: number;
   /** Elevación de la cámara en grados (por defecto la de `DEFAULT_TILT`). */
@@ -36,7 +43,7 @@ const plain = (value: number) => String(value);
  * dodecaedro son ~58°), y según la guiñada con la que cae asoman como una raya o una cara aplastada.
  * Desde ≥72° se ven siempre la cara de arriba y las cinco laterales, sin ninguna casi de canto.
  */
-const D12_TILT = 75;
+export const D12_TILT = 75;
 
 export const KINDS: Record<DieKindId, DieKind> = {
   d4: { id: 'd4', sides: 4, shape: 'tetra', values: range(1, 4), colors: ['#46c28f', '#1d7a57'], radius: 0.8, label: plain },
@@ -84,7 +91,7 @@ export type PolyModel = {
   targets: Map<number, [number, number, number]>;
 };
 
-const models = new Map<DieKindId, PolyModel>();
+const models = new Map<DieKind['id'], PolyModel>();
 
 /** Reparte los valores entre las caras con las opuestas sumando siempre lo mismo (1+20, 2+19…). */
 function assignFaceValues(poly: Polyhedron, values: number[]): number[] {
@@ -124,6 +131,15 @@ export function getPolyModel(kind: DieKind): PolyModel {
     poly.vertices.forEach((v, i) => {
       const [rx, rz] = upAngles(v);
       targets.set(kind.values[i], [rx, rz, 0]);
+    });
+  } else if (kind.shape === 'coin') {
+    // Solo las dos tapas (normal en ±y) llevan valor: la de arriba, el primero, y la de abajo, el segundo.
+    // El canto queda sin valor (NaN) y sin texto.
+    faceValue = poly.faces.map((f) => (Math.abs(f.normal[1]) > 0.99 ? (f.normal[1] < 0 ? kind.values[0] : kind.values[1]) : NaN));
+    poly.faces.forEach((face, i) => {
+      if (Number.isNaN(faceValue[i])) return;
+      const [rx, rz] = upAngles(face.normal);
+      targets.set(faceValue[i], [rx, rz, readableYaw(face, rx, rz)]);
     });
   } else {
     faceValue = assignFaceValues(poly, kind.values);

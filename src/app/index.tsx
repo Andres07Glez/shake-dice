@@ -132,11 +132,9 @@ export default function SelectScreen() {
             accessibilityLabel={t.select.gamesLabel}
             style={({ pressed }) => [styles.link, pressed && { opacity: 0.7 }]}>
             <Text style={styles.linkEmoji}>🎲</Text>
-            <View style={styles.linkText}>
-              <Text style={styles.linkTitle}>{t.select.gamesTitle}</Text>
-              <Text style={styles.linkSubtitle}>{t.select.gamesSubtitle}</Text>
-            </View>
-            <Text style={styles.linkChevron}>›</Text>
+            <Text style={styles.linkTitle} numberOfLines={1} adjustsFontSizeToFit>
+              {t.select.gamesTitle}
+            </Text>
           </Pressable>
 
           <Pressable
@@ -145,11 +143,20 @@ export default function SelectScreen() {
             accessibilityLabel={t.select.rpgLabel}
             style={({ pressed }) => [styles.link, pressed && { opacity: 0.7 }]}>
             <Text style={styles.linkEmoji}>🐉</Text>
-            <View style={styles.linkText}>
-              <Text style={styles.linkTitle}>{t.select.rpgTitle}</Text>
-              <Text style={styles.linkSubtitle}>{t.select.rpgSubtitle}</Text>
-            </View>
-            <Text style={styles.linkChevron}>›</Text>
+            <Text style={styles.linkTitle} numberOfLines={1} adjustsFontSizeToFit>
+              {t.select.rpgTitle}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => router.push('/decide')}
+            accessibilityRole="button"
+            accessibilityLabel={t.select.decideLabel}
+            style={({ pressed }) => [styles.link, pressed && { opacity: 0.7 }]}>
+            <Text style={styles.linkEmoji}>🪙</Text>
+            <Text style={styles.linkTitle} numberOfLines={1} adjustsFontSizeToFit>
+              {t.select.decideTitle}
+            </Text>
           </Pressable>
         </View>
 
@@ -213,24 +220,22 @@ const styles = StyleSheet.create({
   pickerText: { color: Palette.text, fontSize: 20, fontWeight: '800' },
   pickerTextOn: { color: '#2b1d00' },
   actions: { gap: 12 },
-  links: { flexDirection: 'row', gap: 12 },
+  links: { flexDirection: 'row', gap: 10 },
   link: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
     paddingVertical: 12,
-    paddingHorizontal: 12,
+    paddingHorizontal: 8,
     borderRadius: 18,
     backgroundColor: Palette.card,
     borderWidth: 1.5,
     borderColor: Palette.cardBorder,
   },
   linkEmoji: { fontSize: 24 },
-  linkText: { flex: 1, gap: 2 },
-  linkTitle: { color: Palette.text, fontSize: 16, fontWeight: '800' },
-  linkSubtitle: { color: Palette.textMuted, fontSize: 11 },
-  linkChevron: { color: Palette.gold, fontSize: 26, fontWeight: '700' },
+  linkTitle: { flexShrink: 1, color: Palette.text, fontSize: 16, fontWeight: '800' },
   cta: {
     height: 58,
     borderRadius: 29,
