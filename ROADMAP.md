@@ -19,8 +19,8 @@ Ordenadas de mayor a menor impacto frente al esfuerzo.
    `src/components/hold-dice.tsx`, paneles de resultado en `src/components/game-panels.tsx` y
    reglas en `src/lib/games.ts`.
 4. ✅ **Dados de decisión:** moneda al aire, sí/no y una ruleta con las opciones que escribe el usuario
-   (2 a 20 opciones de hasta 10 letras; una opción repetida pesa el doble). Hecho; la moneda y el sí/no
-   están probados en el teléfono y la ruleta aún no: pantalla `src/app/decide.tsx` y reglas puras en `src/lib/decide.ts`. La moneda es un
+   (2 a 20 opciones de hasta 10 letras; una opción repetida pesa el doble). Hecho y probado en el
+   teléfono (moneda, sí/no y ruleta): pantalla `src/app/decide.tsx` y reglas puras en `src/lib/decide.ts`. La moneda es un
    prisma de 20 lados (`coin`, con anillo grabado) y el sí/no un d20 "oráculo" con caras verdes y rojas, los dos con
    el motor de poliedros. El personalizado empezó como un dado que cambiaba de sólido según las opciones,
    pero no se veía bien con todos los números, y se sustituyó por una **ruleta 3D**
@@ -82,6 +82,17 @@ el teléfono (diciembre de 2026).
 - [x] Quitar dependencias y assets sobrantes de la plantilla de Expo.
 - [x] Nombre de paquete definitivo: `com.andresglez.dados` (no se puede
       cambiar después de publicar).
+- [ ] **Sonidos sin copyright (próxima sesión, antes de publicar):** hoy hay un solo audio,
+      `assets/audios/sonido-dado.mp3`, que `src/hooks/use-dice-sound.ts` reproduce para todo (dados,
+      moneda, d20 de sí/no y ruleta), y no hay constancia de su origen ni de su licencia. Hay que
+      sustituirlo por sonidos con licencia clara que permita uso comercial sin atribución (CC0 o
+      equivalente), uno para los dados (y la moneda) y otro propio para la ruleta (un giro con su
+      "tic-tic" al frenar). Por hacer: elegir los archivos y comprobar la licencia de cada uno,
+      cambiar la fuente en el hook (que hoy carga un único `SOURCE`) para poder usar uno distinto por
+      pantalla, mantener el comportamiento del bucle de agitado y del silencio, y dejar en el repo un
+      archivo con el origen y la licencia de cada audio (sirve de prueba en la ficha de Play Store).
+      Ideas de dónde buscar, comprobando siempre la licencia concreta de cada archivo: Freesound
+      filtrando por CC0, los paquetes de audio de Kenney (CC0) o grabarlos uno mismo.
 - [ ] Probar un APK real (aplazado hasta tener la v2 para aprovechar el cupo de builds de EAS): `npx eas-cli@latest build -p android --profile preview`
       (Skia, Reanimated 4 y React Compiler; revisar el rendimiento en gama baja).
 - [ ] Ficha de Play Console: ícono 512 px, imagen destacada 1024×500, capturas,
