@@ -49,7 +49,13 @@ el teléfono (diciembre de 2026).
 
 ## Otras mejoras pendientes
 
-- Traducir la app a inglés (hoy solo está en español); es lo que más alcance da.
+- ✅ Traducir la app a inglés (hecho y probado en el teléfono con el idioma en inglés): módulo `src/i18n/` con `es.ts` (fuente de
+  verdad), `en.ts` (mismo tipo, así `tsc` avisa si falta una cadena) e `index.ts` (`useStrings()` para
+  componentes, `getStrings()` para reglas). Sin librería extra, solo `expo-localization`. Cualquier idioma
+  distinto del español se muestra en inglés. Las reglas (`games.ts`, `rpg.ts`) ya no llevan texto: solo ids.
+  Nombres en inglés (genéricos por las marcas): Colonists, Real Estate, Yacht y Farkle. **Pendiente:** el
+  nombre de la app en el launcher sigue siendo "Dados" en ambos idiomas (falta la clave `locales` de
+  `app.json`), y la ficha de Play Store habrá que escribirla en los dos idiomas.
 - ~~Subir el historial de tiradas~~ (hecho: ahora guarda 12).
 - Si algún día hay juego competitivo entre jugadores, revisar `Math.random()` en
   `src/lib/dice3d.ts`.
@@ -107,5 +113,6 @@ el teléfono (diciembre de 2026).
   no dibuja la sombra del número. Medido tras el cambio: d20 ~41 fps de promedio en 10 tiradas; el d12
   se da por bueno (~50 fps o más). Se deja así. Si en el futuro hiciera falta más: un solo `Canvas` para todos los dados (hoy es uno por
   dado) o fichas planas desde 3 dados d12/d20.
-- Siguiente paso sugerido: probar en el teléfono los presets; después traducción a inglés y, con la
-  v2 lista, el APK de `preview` y la ficha de Play Store.
+- Siguiente paso sugerido: probar en el teléfono los presets; después, funcionalidades nuevas (4 dados personalizados, 5 multijugador local) y, con la versión casi
+  definitiva, el APK de `preview` y la ficha de Play Store. Sin publicar hasta entonces y sin backend: todo
+  se guarda en el teléfono (`AsyncStorage`).
