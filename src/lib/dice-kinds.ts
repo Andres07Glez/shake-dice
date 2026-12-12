@@ -26,6 +26,23 @@ export type DieKind = {
   label: (value: number) => string;
 };
 
+/**
+ * Dado plano con texto propio (moneda, sí/no y dado personalizado, ver `decide.ts`). Solo se dibuja
+ * con `Die2D`; sus valores son la posición de cada cara y `label` da el texto que lleva.
+ */
+export type TileKind = {
+  id: 'tile';
+  shape: 'tile';
+  sides: number;
+  values: number[];
+  colors: [string, string];
+  label: (value: number) => string;
+  /** Etiqueta pequeña bajo el texto (en los dados de rol, "d20"); `null` para no poner ninguna. */
+  tag: string | null;
+  /** Ficha redonda, como una moneda. */
+  round: boolean;
+};
+
 const range = (from: number, to: number, step = 1) =>
   Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
 
