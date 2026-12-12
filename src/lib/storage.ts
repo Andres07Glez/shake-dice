@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { DecideMode, isDecideMode, MAX_FACE_LENGTH, MAX_FACES, MIN_FACES } from './decide';
 import { Advantage, clampSpec, isAdvantage, isRpgSides, RollSpec } from './rpg';
 
 const MODE_KEY = 'dado:mode';
@@ -66,6 +67,36 @@ export async function loadRpgSpec(): Promise<RollSpec | null> {
 export async function saveRpgSpec(spec: RollSpec): Promise<void> {
   try {
     await AsyncStorage.setItem(RPG_KEY, JSON.stringify(spec));
+  } catch {
+    // ignorar
+  }
+}
+
+const DECIDE_KEY = 'dado:decide';
+
+/** Última configuración de los dados de decisión: cuál estaba elegido y las caras del personalizado. */
+export type DecideState = { mode: DecideMode; faces: string[] };
+
+export async function loadDecide(): Promise<DecideState | null> {
+  try {
+    const raw = await AsyncStorage.getItem(DECIDE_KEY);
+    if (!raw) return null;
+    const p = JSON.parse(raw) as Partial<DecideState> | null;
+    if (!p || !isDecideMode(p.mode) || !Array.isArray(p.faces)) return null;
+    // Se conservan las caras vacías (el usuario puede estar a medio escribir), pero acotadas.
+    const faces = p.faces
+      .filter((f): f is string => typeof f === 'string')
+      .slice(0, MAX_FACES)
+      .map((f) => Array.from(f).slice(0, MAX_FACE_LENGTH).join(''));
+    return faces.length >= MIN_FACES ? { mode: p.mode, faces } : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveDecide(state: DecideState): Promise<void> {
+  try {
+    await AsyncStorage.setItem(DECIDE_KEY, JSON.stringify(state));
   } catch {
     // ignorar
   }
