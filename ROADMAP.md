@@ -18,19 +18,24 @@ Ordenadas de mayor a menor impacto frente al esfuerzo.
    `src/app/games.tsx`, mesa en `src/app/game.tsx`, dados con retención en
    `src/components/hold-dice.tsx`, paneles de resultado en `src/components/game-panels.tsx` y
    reglas en `src/lib/games.ts`.
-4. ✅ **Dados de decisión:** moneda al aire, sí/no y un dado con las caras que escribe el usuario
-   (2 a 12 caras de hasta 10 letras; una cara repetida pesa el doble). Hecho (falta probarlo en el
-   teléfono): pantalla `src/app/decide.tsx` y reglas puras en `src/lib/decide.ts`. Todo son sólidos 3D
-   con el motor de poliedros: la moneda es un prisma de 20 lados (`coin`), el sí/no un d20 "oráculo" con
-   caras verdes y rojas, y el personalizado cambia de sólido según las opciones (2 moneda, 3-6 cubo,
-   7-8 octaedro, 9-10 d10, 11-12 d12, 13-20 d20; hasta 20 opciones). Cada texto distinto tiene su color.
-   Como casi nunca hay tantas opciones como caras, se reparten en círculo (`cara % opciones`) y el sorteo
-   elige primero la opción y luego una cara que la lleve, así que es exacto para cualquier número.
-   Se guarda en el teléfono (`dado:decide`). Quedan fuera por ahora: varios dados a la vez y guardar
-   varios dados con nombre. En la web los dados 3D no se pueden ver (falta CanvasKit y `matchFont` no
-   funciona allí): la geometría se comprobó con scripts y una vista SVG calculada con el mismo código.
-   En la pantalla de inicio los tres accesos (Juegos, Rol, Decidir) van en una fila de icono y título;
-   se quitaron los subtítulos para no alargar una pantalla que no tiene scroll.
+4. ✅ **Dados de decisión:** moneda al aire, sí/no y una ruleta con las opciones que escribe el usuario
+   (2 a 20 opciones de hasta 10 letras; una opción repetida pesa el doble). Hecho y probado en el
+   teléfono (moneda, sí/no y ruleta): pantalla `src/app/decide.tsx` y reglas puras en `src/lib/decide.ts`. La moneda es un
+   prisma de 20 lados (`coin`, con anillo grabado) y el sí/no un d20 "oráculo" con caras verdes y rojas, los dos con
+   el motor de poliedros. El personalizado empezó como un dado que cambiaba de sólido según las opciones,
+   pero no se veía bien con todos los números, y se sustituyó por una **ruleta 3D**
+   (`src/components/wheel.tsx`, geometría y física en `src/lib/wheel.ts`): disco inclinado con grosor
+   metálico, bisel con bombillas que parpadean con el giro, un sector por opción con su color y el texto
+   en radial, clavijas en cada límite y una flecha fija a la derecha (el texto ganador queda horizontal) que
+   las clavijas empujan como un ticker. Gira sin parar mientras se agita y frena, enlazando con la
+   velocidad, hasta dejar el sector elegido bajo la flecha; el ganador pulsa, las bombillas parpadean y
+   cada sector que pasa da una vibración suave. El sorteo es exacto: un sector por opción. En la moneda y
+   el sí/no las opciones se reparten por las caras en círculo (`cara % opciones`) y se elige primero la
+   opción y luego una cara que la lleve. Se guarda en el teléfono (`dado:decide`). Quedan fuera por ahora:
+   varios dados a la vez y guardar varias ruletas con nombre. En la web los dibujos de Skia no se pueden ver
+   (falta CanvasKit y `matchFont` no funciona allí): la geometría se comprobó con scripts y una vista SVG
+   calculada con las mismas constantes. En la pantalla de inicio los tres accesos (Juegos, Rol, Decidir) van
+   en una fila de icono y título; se quitaron los subtítulos para no alargar una pantalla que no tiene scroll.
 5. **Modo multijugador local:** turnos con nombres, marcador acumulado y quién va ganando.
 6. **Personalización:** temas de colores (madera, neón, cristal), volumen y sonidos
    distintos. Buen lugar para monetizar con una compra única "Pro".
@@ -77,6 +82,17 @@ el teléfono (diciembre de 2026).
 - [x] Quitar dependencias y assets sobrantes de la plantilla de Expo.
 - [x] Nombre de paquete definitivo: `com.andresglez.dados` (no se puede
       cambiar después de publicar).
+- [ ] **Sonidos sin copyright (próxima sesión, antes de publicar):** hoy hay un solo audio,
+      `assets/audios/sonido-dado.mp3`, que `src/hooks/use-dice-sound.ts` reproduce para todo (dados,
+      moneda, d20 de sí/no y ruleta), y no hay constancia de su origen ni de su licencia. Hay que
+      sustituirlo por sonidos con licencia clara que permita uso comercial sin atribución (CC0 o
+      equivalente), uno para los dados (y la moneda) y otro propio para la ruleta (un giro con su
+      "tic-tic" al frenar). Por hacer: elegir los archivos y comprobar la licencia de cada uno,
+      cambiar la fuente en el hook (que hoy carga un único `SOURCE`) para poder usar uno distinto por
+      pantalla, mantener el comportamiento del bucle de agitado y del silencio, y dejar en el repo un
+      archivo con el origen y la licencia de cada audio (sirve de prueba en la ficha de Play Store).
+      Ideas de dónde buscar, comprobando siempre la licencia concreta de cada archivo: Freesound
+      filtrando por CC0, los paquetes de audio de Kenney (CC0) o grabarlos uno mismo.
 - [ ] Probar un APK real (aplazado hasta tener la v2 para aprovechar el cupo de builds de EAS): `npx eas-cli@latest build -p android --profile preview`
       (Skia, Reanimated 4 y React Compiler; revisar el rendimiento en gama baja).
 - [ ] Ficha de Play Console: ícono 512 px, imagen destacada 1024×500, capturas,

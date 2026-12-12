@@ -43,7 +43,7 @@ const plain = (value: number) => String(value);
  * dodecaedro son ~58°), y según la guiñada con la que cae asoman como una raya o una cara aplastada.
  * Desde ≥72° se ven siempre la cara de arriba y las cinco laterales, sin ninguna casi de canto.
  */
-export const D12_TILT = 75;
+const D12_TILT = 75;
 
 export const KINDS: Record<DieKindId, DieKind> = {
   d4: { id: 'd4', sides: 4, shape: 'tetra', values: range(1, 4), colors: ['#46c28f', '#1d7a57'], radius: 0.8, label: plain },

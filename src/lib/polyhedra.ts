@@ -11,8 +11,8 @@
 
 import type { Mat, Vec3 } from './dice3d';
 
-/** `hexa` es el cubo como poliedro (para los dados con texto) y `coin` un prisma muy bajo: la moneda. */
-export type ShapeName = 'tetra' | 'hexa' | 'octa' | 'trapezo' | 'dodeca' | 'icosa' | 'coin';
+/** `coin` es un prisma muy bajo: la moneda de los dados de decisión. */
+export type ShapeName = 'tetra' | 'octa' | 'trapezo' | 'dodeca' | 'icosa' | 'coin';
 
 /** Lados del prisma de la moneda: los suficientes para que el canto parezca redondo y acanalado. */
 export const COIN_SIDES = 20;
@@ -47,7 +47,6 @@ export type Polyhedron = {
 const PHI = (1 + Math.sqrt(5)) / 2;
 const EPS = 1e-6;
 
-const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a: Vec3, b: Vec3): Vec3 => [
@@ -69,16 +68,6 @@ function tetrahedron(): Vec3[] {
     [-1, 1, -1],
     [-1, -1, 1],
   ];
-}
-
-function hexahedron(): Vec3[] {
-  const out: Vec3[] = [];
-  for (const a of [-1, 1]) {
-    for (const b of [-1, 1]) {
-      for (const c of [-1, 1]) out.push([a, b, c]);
-    }
-  }
-  return out;
 }
 
 /** Prisma regular de `COIN_SIDES` lados con el eje en y: las dos tapas son las caras de la moneda. */
@@ -150,7 +139,6 @@ function trapezohedron(): Vec3[] {
 
 const SHAPE_VERTICES: Record<ShapeName, () => Vec3[]> = {
   tetra: tetrahedron,
-  hexa: hexahedron,
   coin,
   octa: octahedron,
   trapezo: trapezohedron,
@@ -215,21 +203,14 @@ function buildFace(verts: Vec3[], hull: { normal: Vec3; ids: number[] }): PolyFa
   // "Arriba" del número: hacia el vértice más lejano del centro (la punta de la cometa del d10).
   let upIdx = 0;
   let best = -1;
-  let worst = Infinity;
   ordered.forEach((p, idx) => {
     const d = len(sub(p, center));
-    worst = Math.min(worst, d);
     if (d > best + 1e-9) {
       best = d;
       upIdx = idx;
     }
   });
-  // Un cuadrado (las caras del cubo) tiene los cuatro vértices a la misma distancia: apuntar a uno
-  // dejaría el texto girado 45°, así que se apunta al punto medio de un lado.
-  const square = ordered.length === 4 && best - worst < 1e-9;
-  const up = square
-    ? unit(sub(scaleVec(add(ordered[0], ordered[1]), 0.5), center))
-    : unit(sub(ordered[upIdx], center));
+  const up = unit(sub(ordered[upIdx], center));
   const ev = scaleVec(up, -1); // v crece hacia abajo, como en el lienzo de Skia
   const eu = cross(ev, normal); // así eu × ev = normal: el texto se lee bien visto desde fuera
 
