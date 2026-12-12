@@ -3,6 +3,8 @@
  * calcula el resultado (suma, modificador, ventaja o desventaja y críticos del d20).
  */
 
+import { getStrings } from '@/i18n';
+
 import { DieKind, KINDS, kindsForSides } from './dice-kinds';
 import type { RollEntry } from './storage';
 
@@ -104,7 +106,8 @@ export function notation(spec: RollSpec): string {
   return `${count}d${spec.sides}${spec.modifier ? signed(spec.modifier) : ''}`;
 }
 
-export const advantageName = (a: Advantage) => (a === 'adv' ? 'ventaja' : a === 'dis' ? 'desventaja' : '');
+/** Nombre de la ventaja en el idioma del teléfono (vacío si no hay). */
+export const advantageName = (a: Advantage) => getStrings().advantageName[a];
 
 /** Tirada con la que se hizo una entrada del historial (las antiguas no guardan nada: son d6 sin más). */
 export function specOfEntry(entry: RollEntry): RollSpec {

@@ -9,57 +9,21 @@ export type GameId = 'catan' | 'monopoly' | 'yahtzee' | 'farkle';
 /** Cómo se juega: `sum` suma los dados, `hold` deja retener dados entre tiradas. */
 export type GameRule = 'catan' | 'monopoly' | 'yahtzee' | 'farkle';
 
+/** Los textos de cada juego (nombre y ayuda) viven en `src/i18n`, por id. */
 export type Game = {
   id: GameId;
-  name: string;
   emoji: string;
   /** Color propio del juego (tarjeta y detalles). */
   accent: string;
   /** Dados d6 que se tiran. */
   dice: number;
-  /** Una línea para la lista de juegos. */
-  tagline: string;
-  /** Qué hace la app por ti, para la tarjeta de la lista. */
-  help: string;
 };
 
 export const GAMES: Game[] = [
-  {
-    id: 'catan',
-    name: 'Colonos',
-    emoji: '🌾',
-    accent: '#5fb97a',
-    dice: 2,
-    tagline: 'Suma de 2 dados',
-    help: 'Con los puntos de probabilidad y el aviso del ladrón',
-  },
-  {
-    id: 'monopoly',
-    name: 'Bienes raíces',
-    emoji: '🎩',
-    accent: '#e0584d',
-    dice: 2,
-    tagline: 'Suma de 2 dados',
-    help: 'Cuenta los dobles seguidos y avisa de la cárcel',
-  },
-  {
-    id: 'yahtzee',
-    name: 'Generala',
-    emoji: '🎲',
-    accent: '#5b8ff0',
-    dice: 5,
-    tagline: '5 dados, 3 tiros',
-    help: 'Retén dados, relanza y mira qué jugada llevas',
-  },
-  {
-    id: 'farkle',
-    name: 'Farkle',
-    emoji: '🔥',
-    accent: '#f09a4c',
-    dice: 6,
-    tagline: '6 dados, arriesga',
-    help: 'Retén lo que puntúa, suma el turno o plántate',
-  },
+  { id: 'catan', emoji: '🌾', accent: '#5fb97a', dice: 2 },
+  { id: 'monopoly', emoji: '🎩', accent: '#e0584d', dice: 2 },
+  { id: 'yahtzee', emoji: '🎲', accent: '#5b8ff0', dice: 5 },
+  { id: 'farkle', emoji: '🔥', accent: '#f09a4c', dice: 6 },
 ];
 
 export const gameById = (id: string | undefined): Game | undefined => GAMES.find((g) => g.id === id);
@@ -78,7 +42,9 @@ export const catanHot = (total: number) => total === 6 || total === 8;
 /** Tiradas por turno en Yahtzee. */
 export const YAHTZEE_ROLLS = 3;
 
-export type Combo = { id: string; label: string; points: number };
+/** Una jugada de Yahtzee; su nombre sale de `combos` en `src/i18n`, por id. */
+export type ComboId = 'yahtzee' | 'large' | 'small' | 'full' | 'four' | 'three' | 'chance';
+export type Combo = { id: ComboId; points: number };
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
@@ -99,13 +65,13 @@ export function yahtzeeCombos(values: number[]): Combo[] {
   const total = sum(values);
 
   const combos: Combo[] = [];
-  if (most === 5) combos.push({ id: 'yahtzee', label: 'Generala', points: 50 });
-  if (has(1, 5) || has(2, 5)) combos.push({ id: 'large', label: 'Escalera grande', points: 40 });
-  else if (has(1, 4) || has(2, 4) || has(3, 4)) combos.push({ id: 'small', label: 'Escalera pequeña', points: 30 });
-  if (counts.includes(3) && counts.includes(2)) combos.push({ id: 'full', label: 'Full', points: 25 });
-  if (most >= 4) combos.push({ id: 'four', label: 'Póker', points: total });
-  if (most >= 3) combos.push({ id: 'three', label: 'Trío', points: total });
-  combos.push({ id: 'chance', label: 'Azar', points: total });
+  if (most === 5) combos.push({ id: 'yahtzee', points: 50 });
+  if (has(1, 5) || has(2, 5)) combos.push({ id: 'large', points: 40 });
+  else if (has(1, 4) || has(2, 4) || has(3, 4)) combos.push({ id: 'small', points: 30 });
+  if (counts.includes(3) && counts.includes(2)) combos.push({ id: 'full', points: 25 });
+  if (most >= 4) combos.push({ id: 'four', points: total });
+  if (most >= 3) combos.push({ id: 'three', points: total });
+  combos.push({ id: 'chance', points: total });
   return combos.sort((a, b) => b.points - a.points);
 }
 

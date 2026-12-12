@@ -12,6 +12,7 @@ import { Palette } from '@/constants/dice-theme';
 import { useDiceSound } from '@/hooks/use-dice-sound';
 import { SHAKE_COOLDOWN_MS, useShake } from '@/hooks/use-shake';
 import { rollKind } from '@/lib/dice-kinds';
+import { type Strings, useStrings } from '@/i18n';
 import { FLAT_FROM_COUNT } from '@/lib/dice3d';
 import {
   advantageName,
@@ -26,10 +27,10 @@ import {
 import { HISTORY_LIMIT, loadHistory, RollEntry, saveHistory } from '@/lib/storage';
 
 /** Desglose bajo el total: "4 + 6 + 3", o "17 (descartado 5) + 2" con ventaja o desventaja. */
-function breakdownOf(spec: RollSpec, result: RollResult): string | null {
+function breakdownOf(spec: RollSpec, result: RollResult, t: Strings): string | null {
   const mod = spec.modifier === 0 ? '' : spec.modifier > 0 ? `  +  ${spec.modifier}` : `  −  ${-spec.modifier}`;
   if (result.kept !== null) {
-    return `${result.parts[result.kept]}  (descartado ${result.parts[1 - result.kept]})${mod}`;
+    return `${t.rollScreen.dropped(result.parts[result.kept], result.parts[1 - result.kept])}${mod}`;
   }
   if (result.parts.length === 1 && !mod) return null;
   return result.parts.join('  +  ') + mod;
@@ -38,6 +39,7 @@ function breakdownOf(spec: RollSpec, result: RollResult): string | null {
 type Phase = 'idle' | 'shaking' | 'landing';
 
 export default function RollScreen() {
+  const t = useStrings();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { dice, sides, mod, adv } = useLocalSearchParams<{
@@ -142,7 +144,7 @@ export default function RollScreen() {
   useShake(startShake, stopShake);
 
   const result = shown ? evaluateRoll(spec, shown) : null;
-  const breakdown = result ? breakdownOf(spec, result) : null;
+  const breakdown = result ? breakdownOf(spec, result, t) : null;
 
   return (
     <LinearGradient
@@ -153,21 +155,21 @@ export default function RollScreen() {
           onPress={() => router.back()}
           hitSlop={12}
           accessibilityRole="button"
-          accessibilityLabel="Cambiar número de dados"
+          accessibilityLabel={t.rollScreen.changeLabel}
           style={styles.backButton}>
-          <Text style={styles.backText}>‹  Cambiar dados</Text>
+          <Text style={styles.backText}>{t.rollScreen.change}</Text>
         </Pressable>
         <View style={styles.topRight}>
           <Text style={styles.modeText}>
             {rpg
               ? `${notation(spec)}${spec.advantage !== 'none' ? ` · ${advantageName(spec.advantage)}` : ''}`
-              : `${count} ${count === 1 ? 'dado' : 'dados'}`}
+              : t.diceCount(count)}
           </Text>
           <Pressable
             onPress={toggleMuted}
             hitSlop={10}
             accessibilityRole="button"
-            accessibilityLabel={muted ? 'Activar sonido' : 'Silenciar sonido'}
+            accessibilityLabel={muted ? t.muteOff : t.muteOn}
             style={styles.soundButton}>
             <Text style={styles.soundIcon}>{muted ? '🔇' : '🔊'}</Text>
           </Pressable>
@@ -210,19 +212,19 @@ export default function RollScreen() {
             </Text>
             {result?.crit && (
               <Text style={[styles.critText, result.crit === 'min' && styles.totalFail]}>
-                {result.crit === 'max' ? '¡Crítico!' : '¡Pifia!'}
+                {result.crit === 'max' ? t.rollScreen.critical : t.rollScreen.fumble}
               </Text>
             )}
             {breakdown && <Text style={styles.breakdown}>{breakdown}</Text>}
           </Animated.View>
         ) : (
-          <Text style={styles.placeholder}>{rolling ? '…' : 'Toca lanzar o agita el teléfono'}</Text>
+          <Text style={styles.placeholder}>{rolling ? '…' : t.tapToRoll}</Text>
         )}
       </View>
 
       {history.length > 0 && (
         <Animated.View entering={FadeIn} style={styles.history}>
-          <Text style={styles.historyLabel}>ÚLTIMAS TIRADAS</Text>
+          <Text style={styles.historyLabel}>{t.rollScreen.recent}</Text>
           <View style={styles.chips}>
             {history.slice(0, 6).map((entry, i) => (
               <View key={entry.id} style={[styles.chip, i === 0 && styles.chipFirst]}>
@@ -237,14 +239,14 @@ export default function RollScreen() {
         onPress={roll}
         disabled={rolling}
         accessibilityRole="button"
-        accessibilityLabel="Lanzar dados"
+        accessibilityLabel={t.rollScreen.rollLabel}
         style={({ pressed }) => [styles.cta, pressed && { transform: [{ scale: 0.97 }] }]}>
         <LinearGradient
           colors={rolling ? ['#6b6240', '#524a2f'] : [Palette.gold, Palette.goldDark]}
           style={StyleSheet.absoluteFill}
         />
         <Text style={styles.ctaText}>
-          {phase === 'shaking' ? 'Agitando…' : phase === 'landing' ? 'Rodando…' : 'Lanzar'}
+          {phase === 'shaking' ? t.shaking : phase === 'landing' ? t.rolling : t.roll}
         </Text>
       </Pressable>
     </LinearGradient>

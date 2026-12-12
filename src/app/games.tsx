@@ -6,11 +6,12 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Palette } from '@/constants/dice-theme';
+import { useStrings } from '@/i18n';
 import { Game, GAMES } from '@/lib/games';
 
-const diceLabel = (n: number) => `${n} ${n === 1 ? 'dado' : 'dados'}`;
-
 function GameCard({ game, index }: { game: Game; index: number }) {
+  const t = useStrings();
+  const { name, help } = t.games[game.id];
   return (
     <Animated.View entering={FadeInDown.delay(60 + index * 70).duration(320)}>
       <Pressable
@@ -19,19 +20,19 @@ function GameCard({ game, index }: { game: Game; index: number }) {
           router.push({ pathname: '/game', params: { id: game.id } });
         }}
         accessibilityRole="button"
-        accessibilityLabel={`${game.name}, ${diceLabel(game.dice)}. ${game.help}`}
+        accessibilityLabel={`${name}, ${t.diceCount(game.dice)}. ${help}`}
         style={({ pressed }) => [styles.card, pressed && { transform: [{ scale: 0.98 }], opacity: 0.9 }]}>
         <View style={[styles.tile, { backgroundColor: `${game.accent}2e`, borderColor: `${game.accent}88` }]}>
           <Text style={styles.emoji}>{game.emoji}</Text>
         </View>
         <View style={styles.cardText}>
           <View style={styles.titleRow}>
-            <Text style={styles.cardTitle}>{game.name}</Text>
+            <Text style={styles.cardTitle}>{name}</Text>
             <View style={[styles.badge, { borderColor: `${game.accent}88` }]}>
-              <Text style={[styles.badgeText, { color: game.accent }]}>{diceLabel(game.dice)}</Text>
+              <Text style={[styles.badgeText, { color: game.accent }]}>{t.diceCount(game.dice)}</Text>
             </View>
           </View>
-          <Text style={styles.cardHelp}>{game.help}</Text>
+          <Text style={styles.cardHelp}>{help}</Text>
         </View>
         <Text style={[styles.chevron, { color: game.accent }]}>›</Text>
       </Pressable>
@@ -40,6 +41,7 @@ function GameCard({ game, index }: { game: Game; index: number }) {
 }
 
 export default function GamesScreen() {
+  const t = useStrings();
   const insets = useSafeAreaInsets();
   return (
     <LinearGradient colors={[Palette.bgTop, Palette.bgMid, Palette.bgBottom]} style={styles.screen}>
@@ -50,15 +52,15 @@ export default function GamesScreen() {
           onPress={() => router.back()}
           hitSlop={12}
           accessibilityRole="button"
-          accessibilityLabel="Volver"
+          accessibilityLabel={t.gamesScreen.back}
           style={styles.backButton}>
-          <Text style={styles.backText}>‹  Dados clásicos</Text>
+          <Text style={styles.backText}>{t.classicDice}</Text>
         </Pressable>
 
         <View style={styles.header}>
-          <Text style={styles.kicker}>JUEGOS DE MESA</Text>
-          <Text style={styles.title}>¿A qué{'\n'}jugamos?</Text>
-          <Text style={styles.subtitle}>Los dados y las reglas de cada juego, listos para tirar.</Text>
+          <Text style={styles.kicker}>{t.gamesScreen.kicker}</Text>
+          <Text style={styles.title}>{t.gamesScreen.title}</Text>
+          <Text style={styles.subtitle}>{t.gamesScreen.subtitle}</Text>
         </View>
 
         <View style={styles.list}>

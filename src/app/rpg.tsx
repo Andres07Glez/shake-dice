@@ -8,9 +8,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Die } from '@/components/die';
 import { Palette } from '@/constants/dice-theme';
 import { kindsForSides, rollKind } from '@/lib/dice-kinds';
+import { useStrings } from '@/i18n';
 import {
   Advantage,
-  advantageName,
   clampSpec,
   maxCount,
   MAX_MODIFIER,
@@ -23,11 +23,7 @@ import { loadRpgSpec, saveRpgSpec } from '@/lib/storage';
 
 const DEFAULT_SPEC: RollSpec = { sides: 20, count: 1, modifier: 0, advantage: 'none' };
 
-const ADVANTAGE_OPTIONS: { value: Advantage; label: string }[] = [
-  { value: 'none', label: 'Normal' },
-  { value: 'adv', label: 'Ventaja' },
-  { value: 'dis', label: 'Desventaja' },
-];
+const ADVANTAGE_OPTIONS: Advantage[] = ['none', 'adv', 'dis'];
 
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
@@ -46,6 +42,7 @@ type StepperProps = {
 
 /** Contador con − y +; manteniendo pulsado sigue sumando o restando. */
 function Stepper({ label, value, disabled = false, canMinus, canPlus, onStep }: StepperProps) {
+  const t = useStrings();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // Cada pulsación tiene su número: un bucle de repetición solo sigue vivo mientras sea el de la
   // pulsación actual, así que no puede quedar uno huérfano sumando por su cuenta.
@@ -86,7 +83,7 @@ function Stepper({ label, value, disabled = false, canMinus, canPlus, onStep }: 
       hitSlop={6}
       accessibilityRole="button"
       accessibilityState={{ disabled: disabled || !enabled }}
-      accessibilityLabel={`${delta < 0 ? 'Menos' : 'Más'} ${label.toLowerCase()}`}
+      accessibilityLabel={delta < 0 ? t.rpg.less(label) : t.rpg.more(label)}
       style={[styles.stepButton, (disabled || !enabled) && styles.stepButtonOff]}>
       <Text style={styles.stepSymbol}>{symbol}</Text>
     </Pressable>
@@ -105,6 +102,7 @@ function Stepper({ label, value, disabled = false, canMinus, canPlus, onStep }: 
 }
 
 export default function RpgScreen() {
+  const t = useStrings();
   const insets = useSafeAreaInsets();
   const [spec, setSpec] = useState<RollSpec>(DEFAULT_SPEC);
   const [values, setValues] = useState<number[]>(() => kindsForSides(DEFAULT_SPEC.sides).map((k) => k.values[k.values.length - 1]));
@@ -178,21 +176,21 @@ export default function RpgScreen() {
           onPress={() => router.back()}
           hitSlop={12}
           accessibilityRole="button"
-          accessibilityLabel="Volver a los dados clásicos"
+          accessibilityLabel={t.rpg.backLabel}
           style={styles.backButton}>
-          <Text style={styles.backText}>‹  Dados clásicos</Text>
+          <Text style={styles.backText}>{t.classicDice}</Text>
         </Pressable>
 
         <View style={styles.header}>
-          <Text style={styles.kicker}>DADOS DE ROL</Text>
-          <Text style={styles.title}>Prepara{'\n'}tu tirada</Text>
+          <Text style={styles.kicker}>{t.rpg.kicker}</Text>
+          <Text style={styles.title}>{t.rpg.title}</Text>
         </View>
 
         <View style={styles.card}>
           <Pressable
             onPress={() => previewRoll(spec.sides)}
             accessibilityRole="button"
-            accessibilityLabel="Lanzar vista previa"
+            accessibilityLabel={t.previewRoll}
             style={styles.preview}>
             <View style={styles.previewDice}>
               {kinds.map((kind, i) => (
@@ -212,7 +210,9 @@ export default function RpgScreen() {
 
           <View style={styles.cardText}>
             <Text style={styles.notation}>{notation(spec)}</Text>
-            {withAdvantage && <Text style={styles.cardSubtitle}>{`Con ${advantageName(spec.advantage)}`}</Text>}
+            {withAdvantage && (
+              <Text style={styles.cardSubtitle}>{t.rpg.withAdvantage(t.advantageName[spec.advantage])}</Text>
+            )}
           </View>
 
           <View style={styles.sidesRow} accessibilityRole="radiogroup">
@@ -224,7 +224,7 @@ export default function RpgScreen() {
                   onPress={() => chooseSides(n)}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: on }}
-                  accessibilityLabel={`Dado de ${n} caras`}
+                  accessibilityLabel={t.rpg.sidesLabel(n)}
                   style={[styles.sidesButton, on && styles.sidesButtonOn]}>
                   <Text style={[styles.sidesText, on && styles.sidesTextOn]}>{`d${n}`}</Text>
                 </Pressable>
@@ -234,7 +234,7 @@ export default function RpgScreen() {
 
           <View style={styles.steppers}>
             <Stepper
-              label="Cantidad"
+              label={t.rpg.count}
               value={String(spec.count)}
               disabled={withAdvantage}
               canMinus={spec.count > 1}
@@ -242,7 +242,7 @@ export default function RpgScreen() {
               onStep={stepCount}
             />
             <Stepper
-              label="Modificador"
+              label={t.rpg.modifier}
               value={signed(spec.modifier)}
               canMinus={spec.modifier > MIN_MODIFIER}
               canPlus={spec.modifier < MAX_MODIFIER}
@@ -251,19 +251,19 @@ export default function RpgScreen() {
           </View>
 
           <View style={[d20 ? null : { opacity: 0.4 }]}>
-            <Text style={styles.sectionLabel}>VENTAJA / DESVENTAJA · SOLO D20</Text>
+            <Text style={styles.sectionLabel}>{t.rpg.advantageSection}</Text>
             <View style={styles.segments} accessibilityRole="radiogroup">
               {ADVANTAGE_OPTIONS.map((option) => {
-                const on = spec.advantage === option.value;
+                const on = spec.advantage === option;
                 return (
                   <Pressable
-                    key={option.value}
-                    onPress={() => chooseAdvantage(option.value)}
+                    key={option}
+                    onPress={() => chooseAdvantage(option)}
                     disabled={!d20}
                     accessibilityRole="radio"
                     accessibilityState={{ selected: on, disabled: !d20 }}
                     style={[styles.segment, on && styles.segmentOn]}>
-                    <Text style={[styles.segmentText, on && styles.segmentTextOn]}>{option.label}</Text>
+                    <Text style={[styles.segmentText, on && styles.segmentTextOn]}>{t.rpg.advantageOptions[option]}</Text>
                   </Pressable>
                 );
               })}
@@ -276,7 +276,7 @@ export default function RpgScreen() {
           accessibilityRole="button"
           style={({ pressed }) => [styles.cta, pressed && { transform: [{ scale: 0.97 }] }]}>
           <LinearGradient colors={[Palette.gold, Palette.goldDark]} style={StyleSheet.absoluteFill} />
-          <Text style={styles.ctaText}>Continuar</Text>
+          <Text style={styles.ctaText}>{t.continue}</Text>
         </Pressable>
       </ScrollView>
     </LinearGradient>

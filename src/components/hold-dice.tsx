@@ -5,6 +5,7 @@ import { layoutFor } from '@/components/dice-layout';
 import { DIE_2D_BOX } from '@/components/die-2d';
 import { Die } from '@/components/die';
 import { Palette } from '@/constants/dice-theme';
+import { useStrings } from '@/i18n';
 import { FLAT_FROM_COUNT } from '@/lib/dice3d';
 import { KINDS } from '@/lib/dice-kinds';
 
@@ -29,6 +30,7 @@ type Props = {
  * se mueven los que no están retenidos. Tocar un dado lo retiene (anillo de color y etiqueta).
  */
 export function HoldDice({ values, rollKeys, held, locked, shaking, interactive, accent, onToggle, onLanded }: Props) {
+  const t = useStrings();
   const { width } = useWindowDimensions();
   const count = values.length;
   const { dieSize, perRow, slot, overlap } = layoutFor(count, width);
@@ -52,7 +54,7 @@ export function HoldDice({ values, rollKeys, held, locked, shaking, interactive,
             disabled={!tappable}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: on, disabled: !tappable }}
-            accessibilityLabel={`Dado ${v}${fixed ? ', fijado' : held[i] ? ', retenido' : ''}`}
+            accessibilityLabel={t.dieState.die(v, fixed ? 'locked' : held[i] ? 'held' : 'free')}
             style={{
               marginHorizontal: flat ? 0 : -dieSize * ((1.5 - slot) / 2),
               marginTop: i >= perRow ? -dieSize * overlap : 0,
@@ -93,7 +95,7 @@ export function HoldDice({ values, rollKeys, held, locked, shaking, interactive,
                 pointerEvents="none"
                 style={[styles.tag, { bottom: Math.max(0, ringY - 2), backgroundColor: fixed ? Palette.cardBorder : accent }]}>
                 <Text style={[styles.tagText, fixed && { color: Palette.text }]} allowFontScaling={false}>
-                  {fixed ? 'FIJO' : 'RETENIDO'}
+                  {fixed ? t.dieState.locked : t.dieState.held}
                 </Text>
               </View>
             )}

@@ -11,6 +11,7 @@ import { HoldDice } from '@/components/hold-dice';
 import { Palette } from '@/constants/dice-theme';
 import { useDiceSound } from '@/hooks/use-dice-sound';
 import { SHAKE_COOLDOWN_MS, useShake } from '@/hooks/use-shake';
+import { useStrings } from '@/i18n';
 import { rollDie } from '@/lib/dice3d';
 import {
   farkleKeepable,
@@ -36,6 +37,7 @@ export default function GameScreen() {
 }
 
 function GameTable({ game }: { game: Game }) {
+  const t = useStrings();
   const insets = useSafeAreaInsets();
   const count = game.dice;
   const none = () => Array<boolean>(count).fill(false);
@@ -222,20 +224,20 @@ function GameTable({ game }: { game: Game }) {
   const left = YAHTZEE_ROLLS - turn.rolls;
 
   // Texto y estado del botón principal, según el juego y el momento del turno.
-  let label = 'Lanzar';
+  let label: string = t.roll;
   let enabled = true;
   if (rolling) {
-    label = phase === 'shaking' ? 'Agitando…' : 'Rodando…';
+    label = phase === 'shaking' ? t.shaking : t.rolling;
     enabled = false;
   } else if (turnOver) {
-    label = 'Nuevo turno';
+    label = t.table.newTurn;
   } else if (game.id === 'yahtzee' && turn.rolls > 0) {
     enabled = !allHeld;
-    label = allHeld ? 'Suelta algún dado' : `Relanzar · ${left} ${left === 1 ? 'tiro' : 'tiros'}`;
+    label = allHeld ? t.table.releaseDie : t.table.rerollLeft(left);
   } else if (game.id === 'farkle' && turn.rolls > 0) {
     const free = count - locked.filter(Boolean).length - picked.length;
     enabled = keepable;
-    label = !keepable ? 'Elige dados' : free === 0 ? `Relanzar los ${count}` : `Relanzar ${free} ${free === 1 ? 'dado' : 'dados'}`;
+    label = !keepable ? t.table.pickDice : free === 0 ? t.table.rerollAll(count) : t.table.rerollFree(free);
   }
 
   // Botón secundario: terminar el turno antes de tiempo (Yahtzee) o plantarse (Farkle).
@@ -251,17 +253,17 @@ function GameTable({ game }: { game: Game }) {
           onPress={() => router.back()}
           hitSlop={12}
           accessibilityRole="button"
-          accessibilityLabel="Volver a los juegos"
+          accessibilityLabel={t.table.backLabel}
           style={styles.backButton}>
-          <Text style={styles.backText}>‹  Juegos</Text>
+          <Text style={styles.backText}>{t.table.back}</Text>
         </Pressable>
         <View style={styles.topRight}>
-          <Text style={[styles.modeText, { color: game.accent }]}>{game.name.toUpperCase()}</Text>
+          <Text style={[styles.modeText, { color: game.accent }]}>{t.games[game.id].name.toUpperCase()}</Text>
           <Pressable
             onPress={toggleMuted}
             hitSlop={10}
             accessibilityRole="button"
-            accessibilityLabel={muted ? 'Activar sonido' : 'Silenciar sonido'}
+            accessibilityLabel={muted ? t.muteOff : t.muteOn}
             style={styles.soundButton}>
             <Text style={styles.soundIcon}>{muted ? '🔇' : '🔊'}</Text>
           </Pressable>
@@ -299,7 +301,7 @@ function GameTable({ game }: { game: Game }) {
               !secondaryEnabled && { opacity: 0.4 },
               pressed && { transform: [{ scale: 0.97 }] },
             ]}>
-            <Text style={styles.secondaryText}>{game.id === 'farkle' ? 'Plantarse' : 'Terminar'}</Text>
+            <Text style={styles.secondaryText}>{game.id === 'farkle' ? t.table.stand : t.table.finish}</Text>
           </Pressable>
         )}
         <Pressable

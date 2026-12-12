@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 
 import { Palette } from '@/constants/dice-theme';
+import { useStrings } from '@/i18n';
 import {
   catanDots,
   catanHot,
@@ -48,13 +49,15 @@ type PanelProps = Omit<Props, 'game'>;
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
 /** Texto de ayuda mientras no hay resultado que enseñar. */
-function Placeholder({ rolling, idle }: { rolling: boolean; idle: string }) {
-  return <Text style={styles.placeholder}>{rolling ? '…' : idle}</Text>;
+function Placeholder({ rolling }: { rolling: boolean }) {
+  const t = useStrings();
+  return <Text style={styles.placeholder}>{rolling ? '…' : t.tapToRoll}</Text>;
 }
 
 /** Ficha numerada como las de Catán: el número y los puntos de probabilidad (rojos en el 6 y el 8). */
 function CatanPanel({ values, turn, rolling, rollKey }: PanelProps) {
-  if (!turn.shown) return <Placeholder rolling={rolling} idle="Toca lanzar o agita el teléfono" />;
+  const t = useStrings();
+  if (!turn.shown) return <Placeholder rolling={rolling} />;
   const total = sum(values);
   const hot = catanHot(total);
   const robber = total === 7;
@@ -73,13 +76,14 @@ function CatanPanel({ values, turn, rolling, rollKey }: PanelProps) {
         {robber && <Text style={styles.tokenRobber}>🦹</Text>}
       </View>
       <Text style={[styles.note, robber && styles.noteGold]}>
-        {robber ? '¡Ladrón! Mueve el ladrón; con más de 7 cartas, descartas la mitad' : 'Producen las casillas con este número'}
+        {robber ? t.panels.catanRobber : t.panels.catanProduce}
       </Text>
     </Animated.View>
   );
 }
 
 function MonopolyPanel({ values, turn, rolling, rollKey }: PanelProps) {
+  const t = useStrings();
   const jail = turn.streak >= JAIL_DOUBLES;
   const doubles = turn.shown && isDouble(values) && !jail;
   const total = sum(values);
@@ -89,18 +93,14 @@ function MonopolyPanel({ values, turn, rolling, rollKey }: PanelProps) {
         <Animated.View key={rollKey} entering={ZoomIn.springify().damping(12)} style={styles.center}>
           <Text style={[styles.total, jail && { color: DANGER }]}>{total}</Text>
           <Text style={[styles.note, (doubles || jail) && styles.noteGold, jail && { color: DANGER }]}>
-            {jail
-              ? '¡Tres dobles seguidos! Directo a la cárcel'
-              : doubles
-                ? '¡Dobles! Mueve y vuelve a tirar'
-                : `Avanza ${total} casillas`}
+            {jail ? t.panels.monopolyJail : doubles ? t.panels.monopolyDoubles : t.panels.monopolyMove(total)}
           </Text>
         </Animated.View>
       ) : (
-        <Placeholder rolling={rolling} idle="Toca lanzar o agita el teléfono" />
+        <Placeholder rolling={rolling} />
       )}
-      <View style={styles.streakRow} accessibilityLabel={`Dobles seguidos: ${turn.streak} de ${JAIL_DOUBLES}`}>
-        <Text style={styles.label}>DOBLES SEGUIDOS</Text>
+      <View style={styles.streakRow} accessibilityLabel={t.panels.doublesLabel(turn.streak, JAIL_DOUBLES)}>
+        <Text style={styles.label}>{t.panels.doublesRow}</Text>
         <View style={styles.pips}>
           {Array.from({ length: JAIL_DOUBLES }, (_, i) => {
             const on = i < turn.streak;
@@ -119,14 +119,15 @@ function MonopolyPanel({ values, turn, rolling, rollKey }: PanelProps) {
 }
 
 function YahtzeePanel({ game, values, held, turn, rolling, rollKey }: PanelProps & { game: Game }) {
+  const t = useStrings();
   const left = YAHTZEE_ROLLS - turn.rolls;
   const combos = turn.shown ? yahtzeeCombos(values) : [];
   const [best, ...others] = combos;
   const allHeld = held.every(Boolean);
   return (
     <View style={styles.center}>
-      <View style={styles.streakRow} accessibilityLabel={`Te quedan ${left} tiros`}>
-        <Text style={styles.label}>TIROS</Text>
+      <View style={styles.streakRow} accessibilityLabel={t.panels.rollsLeft(left)}>
+        <Text style={styles.label}>{t.panels.rollsRow}</Text>
         <View style={styles.pips}>
           {Array.from({ length: YAHTZEE_ROLLS }, (_, i) => (
             <View
@@ -138,29 +139,30 @@ function YahtzeePanel({ game, values, held, turn, rolling, rollKey }: PanelProps
       </View>
       {best ? (
         <Animated.View key={rollKey} entering={ZoomIn.springify().damping(14)} style={styles.center}>
-          <Text style={styles.comboName}>{best.label}</Text>
-          <Text style={styles.comboPoints}>{`${best.points} puntos`}</Text>
+          <Text style={styles.comboName}>{t.combos[best.id]}</Text>
+          <Text style={styles.comboPoints}>{t.panels.points(best.points)}</Text>
           {others.length > 0 && (
             <View style={styles.chips}>
               {others.slice(0, 3).map((c) => (
                 <View key={c.id} style={styles.chip}>
-                  <Text style={styles.chipText}>{`${c.label} ${c.points}`}</Text>
+                  <Text style={styles.chipText}>{`${t.combos[c.id]} ${c.points}`}</Text>
                 </View>
               ))}
             </View>
           )}
           <Text style={styles.hint}>
-            {left === 0 ? 'Sin tiros: apunta la jugada' : allHeld ? 'Suelta algún dado para relanzar' : 'Toca los dados que quieras guardar'}
+            {left === 0 ? t.panels.noRollsLeft : allHeld ? t.panels.releaseToReroll : t.panels.tapToKeep}
           </Text>
         </Animated.View>
       ) : (
-        <Placeholder rolling={rolling} idle="Toca lanzar o agita el teléfono" />
+        <Placeholder rolling={rolling} />
       )}
     </View>
   );
 }
 
 function FarklePanel({ game, values, held, turn, rolling, rollKey }: PanelProps & { game: Game }) {
+  const t = useStrings();
   const picked = values.filter((_, i) => held[i]);
   const keepable = farkleKeepable(picked);
   const live = turn.banked + (keepable ? farkleScore(picked) : 0);
@@ -168,35 +170,35 @@ function FarklePanel({ game, values, held, turn, rolling, rollKey }: PanelProps 
   const points = turn.stood ?? live;
 
   if (!turn.shown) {
-    return <Placeholder rolling={rolling} idle="Toca lanzar o agita el teléfono" />;
+    return <Placeholder rolling={rolling} />;
   }
 
   return (
     <Animated.View key={rollKey} entering={FadeIn.duration(180)} style={styles.center}>
       {turn.farkle ? (
         <>
-          <Text style={[styles.total, { color: DANGER }]}>¡Farkle!</Text>
-          <Text style={styles.note}>Ningún dado puntúa: pierdes los puntos del turno</Text>
+          <Text style={[styles.total, { color: DANGER }]}>{t.panels.farkle}</Text>
+          <Text style={styles.note}>{t.panels.farkleLost}</Text>
         </>
       ) : (
         <>
-          <Text style={styles.label}>{turn.stood !== null ? 'TE PLANTAS CON' : 'PUNTOS DEL TURNO'}</Text>
+          <Text style={styles.label}>{turn.stood !== null ? t.panels.standsWith : t.panels.turnPoints}</Text>
           <Text style={[styles.total, { color: over ? Palette.gold : Palette.text }]}>{points}</Text>
           <Text style={[styles.note, turn.hot && styles.noteGold, !keepable && picked.length > 0 && { color: DANGER }]}>
             {turn.stood !== null
-              ? 'Apunta los puntos y pasa el turno'
+              ? t.panels.standNote
               : turn.hot
-                ? '¡Dados calientes! Tiras otra vez los 6'
+                ? t.panels.hotDice
                 : picked.length === 0
-                  ? 'Toca los dados que puntúan para retenerlos'
+                  ? t.panels.tapScoring
                   : keepable
-                    ? `Retenidos: +${farkleScore(picked)}`
-                    : 'Esos dados no puntúan juntos'}
+                    ? t.panels.kept(farkleScore(picked))
+                    : t.panels.notScoring}
           </Text>
         </>
       )}
       <View style={[styles.legend, { borderColor: game.accent }]}>
-        <Text style={styles.legendText}>1 = 100 · 5 = 50 · trío = n×100 (tres 1 = 1000)</Text>
+        <Text style={styles.legendText}>{t.panels.farkleLegend}</Text>
       </View>
     </Animated.View>
   );

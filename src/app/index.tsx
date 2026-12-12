@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DIE_2D_BOX, Die2D } from '@/components/die-2d';
 import { Die3D } from '@/components/die-3d';
 import { Palette } from '@/constants/dice-theme';
+import { useStrings } from '@/i18n';
 import { FLAT_FROM_COUNT, rollDie } from '@/lib/dice3d';
 import { DiceCount, loadMode, MAX_DICE, saveMode } from '@/lib/storage';
 
@@ -19,13 +20,10 @@ const previewDieSize = (count: number) => (count === 3 ? 52 : count < FLAT_FROM_
 /** Cuánto se acercan las filas de abajo a la de arriba, en múltiplos del tamaño (solo con cubos 3D). */
 const PREVIEW_OVERLAP = 0.4;
 
-const diceLabel = (count: number) => `${count} ${count === 1 ? 'dado' : 'dados'}`;
-const rangeLabel = (count: number) =>
-  count === 1 ? 'Un solo lanzamiento, del 1 al 6' : `Suma de los ${count} dados, del ${count} al ${count * 6}`;
-
 const rollMany = (count: number) => Array.from({ length: count }, rollDie);
 
 export default function SelectScreen() {
+  const t = useStrings();
   const insets = useSafeAreaInsets();
   const [selected, setSelected] = useState<DiceCount | null>(null);
   // La vista previa enseña los dados de la cantidad elegida (por defecto, la clásica de 2).
@@ -67,15 +65,15 @@ export default function SelectScreen() {
       colors={[Palette.bgTop, Palette.bgMid, Palette.bgBottom]}
       style={[styles.screen, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>
       <View style={styles.header}>
-        <Text style={styles.kicker}>LANZADOR DE DADOS</Text>
-        <Text style={styles.title}>¿Con cuántos{'\n'}dados juegas?</Text>
+        <Text style={styles.kicker}>{t.select.kicker}</Text>
+        <Text style={styles.title}>{t.select.title}</Text>
       </View>
 
       <View style={[styles.card, selected !== null && styles.cardSelected]}>
         <Pressable
           onPress={() => previewRoll(shownCount)}
           accessibilityRole="button"
-          accessibilityLabel="Lanzar vista previa"
+          accessibilityLabel={t.previewRoll}
           style={styles.preview}>
           <View
             style={[
@@ -102,9 +100,9 @@ export default function SelectScreen() {
         </Pressable>
 
         <View style={styles.cardText}>
-          <Text style={styles.cardTitle}>{selected ? diceLabel(selected) : 'Elige cuántos'}</Text>
+          <Text style={styles.cardTitle}>{selected ? t.diceCount(selected) : t.select.chooseCount}</Text>
           <Text style={styles.cardSubtitle}>
-            {selected ? rangeLabel(selected) : 'De 1 a 6 dados, según el juego'}
+            {selected ? t.select.range(selected) : t.select.chooseHint}
           </Text>
         </View>
 
@@ -117,7 +115,7 @@ export default function SelectScreen() {
                 onPress={() => choose(n)}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: on }}
-                accessibilityLabel={diceLabel(n)}
+                accessibilityLabel={t.diceCount(n)}
                 style={[styles.pickerButton, on && styles.pickerButtonOn]}>
                 <Text style={[styles.pickerText, on && styles.pickerTextOn]}>{n}</Text>
               </Pressable>
@@ -131,12 +129,12 @@ export default function SelectScreen() {
           <Pressable
             onPress={() => router.push('/games')}
             accessibilityRole="button"
-            accessibilityLabel="Juegos de mesa"
+            accessibilityLabel={t.select.gamesLabel}
             style={({ pressed }) => [styles.link, pressed && { opacity: 0.7 }]}>
             <Text style={styles.linkEmoji}>🎲</Text>
             <View style={styles.linkText}>
-              <Text style={styles.linkTitle}>Juegos</Text>
-              <Text style={styles.linkSubtitle}>Colonos, Generala…</Text>
+              <Text style={styles.linkTitle}>{t.select.gamesTitle}</Text>
+              <Text style={styles.linkSubtitle}>{t.select.gamesSubtitle}</Text>
             </View>
             <Text style={styles.linkChevron}>›</Text>
           </Pressable>
@@ -144,12 +142,12 @@ export default function SelectScreen() {
           <Pressable
             onPress={() => router.push('/rpg')}
             accessibilityRole="button"
-            accessibilityLabel="Dados de rol"
+            accessibilityLabel={t.select.rpgLabel}
             style={({ pressed }) => [styles.link, pressed && { opacity: 0.7 }]}>
             <Text style={styles.linkEmoji}>🐉</Text>
             <View style={styles.linkText}>
-              <Text style={styles.linkTitle}>Rol</Text>
-              <Text style={styles.linkSubtitle}>d4 a d100</Text>
+              <Text style={styles.linkTitle}>{t.select.rpgTitle}</Text>
+              <Text style={styles.linkSubtitle}>{t.select.rpgSubtitle}</Text>
             </View>
             <Text style={styles.linkChevron}>›</Text>
           </Pressable>
@@ -169,7 +167,7 @@ export default function SelectScreen() {
             style={StyleSheet.absoluteFill}
           />
           <Text style={[styles.ctaText, !selected && { color: Palette.textMuted }]}>
-            {selected ? 'Continuar' : 'Elige una opción'}
+            {selected ? t.continue : t.select.pickOption}
           </Text>
         </Pressable>
       </View>
