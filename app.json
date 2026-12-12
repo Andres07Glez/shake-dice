@@ -46,7 +46,14 @@
           "enableBackgroundPlayback": false
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      [
+        "expo-localization",
+        {
+          "supportsRTL": false,
+          "supportedLocales": ["es", "en"]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
