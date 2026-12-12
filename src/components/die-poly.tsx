@@ -71,12 +71,13 @@ function useLabels(kind: DieKind, model: PolyModel, scale: number, fontSize: num
         tx: -width / 2,
         ty: baseline,
         width,
-        underline: /[69]$/.test(text),
+        underline: /^\d*[69]$/.test(text),
       };
     };
 
     const labels = model.poly.faces.map((face, i) => {
-      if (!tetra) return [make(kind.label(model.faceValue[i]), 0, 0, 0)];
+      // Sin valor (el canto de la moneda) no hay texto que dibujar.
+      if (!tetra) return Number.isNaN(model.faceValue[i]) ? [] : [make(kind.label(model.faceValue[i]), 0, 0, 0)];
       // d4: el número va en cada esquina, con la parte de arriba apuntando al vértice.
       return face.polygon.map(([u, v], k) => {
         const dist = Math.hypot(u, v);
@@ -90,7 +91,9 @@ function useLabels(kind: DieKind, model: PolyModel, scale: number, fontSize: num
 
 /** Tamaño de letra con el que el número más ancho cabe en la cara más pequeña. */
 function fitFontSize(kind: DieKind, model: PolyModel, scale: number) {
-  const inradius = Math.min(...model.poly.faces.map((f) => f.inradius)) * scale;
+  // Solo cuentan las caras con texto: el canto de la moneda es una tira finísima que no lleva nada.
+  const written = model.poly.faces.filter((_, i) => model.vertexValue !== null || !Number.isNaN(model.faceValue[i]));
+  const inradius = Math.min(...written.map((f) => f.inradius)) * scale;
   if (model.vertexValue) return inradius * 0.7; // d4: números pequeños en las esquinas
   const ref = matchFont({ fontFamily: FONT_FAMILY, fontSize: 100, fontWeight: 'bold' });
   const widest = Math.max(...kind.values.map((v) => ref.measureText(kind.label(v)).width));
@@ -101,7 +104,8 @@ type FaceProps = {
   face: PolyFace;
   index: number;
   sides: SharedValue<PolySide[]>;
-  kind: DieKind;
+  /** Colores [claro, oscuro] de esta cara. */
+  colors: [string, string];
   scale: number;
   size: number;
   font: SkFont;
@@ -110,7 +114,7 @@ type FaceProps = {
   engraved: boolean;
 };
 
-function PolyFaceView({ face, index, sides, kind, scale, size, font, labels, engraved }: FaceProps) {
+function PolyFaceView({ face, index, sides, colors, scale, size, font, labels, engraved }: FaceProps) {
   // Las caras traseras llevan una matriz fuera del lienzo (ver `HIDDEN_MATRIX`), así que no hace falta
   // una opacidad aparte: Skia descarta sus trazos sin dibujarlos.
   const matrix = useDerivedValue(() => sides.value[index].matrix);
@@ -128,7 +132,7 @@ function PolyFaceView({ face, index, sides, kind, scale, size, font, labels, eng
   return (
     <Group matrix={matrix}>
       <Path path={path}>
-        <LinearGradient start={vec(-reach, -reach)} end={vec(reach, reach)} colors={kind.colors} />
+        <LinearGradient start={vec(-reach, -reach)} end={vec(reach, reach)} colors={colors} />
       </Path>
       <Path path={path} color={SHADE_COLOR} opacity={shade} />
 
@@ -207,7 +211,8 @@ export function DiePoly({
   );
   const fontSize = useMemo(() => fitFontSize(kind, model, scale), [kind, model, scale]);
   const { font, labels } = useLabels(kind, model, scale, fontSize);
-  const engraved = model.poly.faces.length <= 12;
+  // La moneda tiene 22 caras, pero solo dos llevan texto: ahí la sombra del texto sí sale barata.
+  const engraved = model.poly.faces.length <= 12 || kind.shape === 'coin';
 
   return (
     <View style={{ width: boxW, height: boxH }} pointerEvents="none">
@@ -226,7 +231,7 @@ export function DiePoly({
             face={face}
             index={i}
             sides={sides}
-            kind={kind}
+            colors={kind.faceColors?.[model.faceValue[i]] ?? kind.colors}
             scale={scale}
             size={size}
             font={font}

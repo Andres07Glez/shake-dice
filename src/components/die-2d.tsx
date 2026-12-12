@@ -14,18 +14,15 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { PIPS } from '@/components/die-face';
 import { Palette } from '@/constants/dice-theme';
-import { DieKind, TileKind } from '@/lib/dice-kinds';
+import { DieKind } from '@/lib/dice-kinds';
 import { thump } from '@/lib/haptics';
 
 type Props = {
   size: number;
   /** Valor con el que debe quedar el dado al terminar la tirada (1–6, o el de `kind`). */
   value: number;
-  /**
-   * Dado de rol (d4, d8…) o de texto (moneda, sí/no…): se dibuja como ficha con su número o texto.
-   * Sin él, el d6 de puntos de siempre.
-   */
-  kind?: DieKind | TileKind;
+  /** Dado de rol (d4, d8…): se dibuja como ficha con su número. Sin él, el d6 de puntos de siempre. */
+  kind?: DieKind;
   /** Cada vez que cambia (y es > 0) se lanza el dado hacia `value`. */
   rollKey: number;
   /** Retraso en ms antes de empezar (útil para desfasar los dados). */
@@ -45,7 +42,7 @@ const FLICKER_MS = 85;
 /** Momento (ms desde que empieza la caída) en que se fija la cara definitiva: tras el primer bote. */
 const SETTLE_MS = 880;
 
-const randomFace = (kind?: DieKind | TileKind) =>
+const randomFace = (kind?: DieKind) =>
   kind
     ? kind.values[Math.floor(Math.random() * kind.values.length)]
     : Math.floor(Math.random() * 6) + 1;
@@ -187,13 +184,7 @@ export function Die2D({
   const numeric = kind !== undefined && kind.shape !== 'cube';
   const bigPip = face === 1;
   const pipR = size * (bigPip ? 0.135 : 0.095);
-  const tile = kind?.shape === 'tile' ? kind : null;
-  const radius = tile?.round ? size / 2 : size * 0.2;
-  // Un número cabe grande; un texto se encoge según su longitud para no salirse de la cara.
-  const text = numeric ? kind.label(face) : '';
-  const length = Array.from(text).length;
-  const fontSize = size * (tile ? Math.min(0.42, 1.4 / Math.max(1, length)) : length > 1 ? 0.4 : 0.5);
-  const tag = tile ? tile.tag : kind ? `d${kind.sides}` : null;
+  const radius = size * 0.2;
 
   return (
     <View style={{ width: boxW, height: boxH }} pointerEvents="none">
@@ -229,19 +220,15 @@ export function Die2D({
             style={StyleSheet.absoluteFill}
           />
           {numeric && (
-            <View style={[styles.numberBox, tile && { paddingHorizontal: size * 0.08 }]}>
+            <View style={styles.numberBox}>
               <Text
-                style={[styles.number, { fontSize }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit={tile !== null}
+                style={[styles.number, { fontSize: size * (kind.label(face).length > 1 ? 0.4 : 0.5) }]}
                 allowFontScaling={false}>
-                {text}
+                {kind.label(face)}
               </Text>
-              {tag !== null && (
-                <Text style={[styles.tag, { fontSize: size * 0.17 }]} allowFontScaling={false}>
-                  {tag}
-                </Text>
-              )}
+              <Text style={[styles.tag, { fontSize: size * 0.17 }]} allowFontScaling={false}>
+                {`d${kind.sides}`}
+              </Text>
             </View>
           )}
           {!numeric && PIPS[face].map((cell) => {
