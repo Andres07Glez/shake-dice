@@ -11,12 +11,14 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Die } from '@/components/die';
+import { Wheel } from '@/components/wheel';
 import { Palette } from '@/constants/dice-theme';
 import { useDiceSound } from '@/hooks/use-dice-sound';
 import { SHAKE_COOLDOWN_MS, useShake } from '@/hooks/use-shake';
@@ -30,6 +32,7 @@ import {
   MAX_FACE_LENGTH,
   MAX_FACES,
   MIN_FACES,
+  optionColors,
   optionOf,
   rollTarget,
   solidForMode,
@@ -40,14 +43,17 @@ import { loadDecide, saveDecide } from '@/lib/storage';
 type Phase = 'idle' | 'shaking' | 'landing';
 
 /**
- * Tirada en curso sobre un dado concreto. `key` es el sólido (otro modo u otra forma = dado nuevo);
- * `target` es la cara física a la que se lanzó y `texts` las opciones que había: si se editan, el
- * resultado ya no vale (el dado sigue en pantalla y enseña los textos nuevos).
+ * Tirada en curso sobre un dado o ruleta concretos. `key` es el modo y el sólido (otro = dado nuevo);
+ * `target` es la cara física (o el sector) a la que se lanzó y `texts` las opciones que había: si se
+ * editan, el resultado ya no vale (el dado o la ruleta siguen en pantalla y enseñan los textos nuevos).
  */
 type Session = { key: string; n: number; target: number; landed: boolean; texts: string };
 
 const DIE_SIZE = 118;
 const RECENT_LIMIT = 6;
+/** Altura de la zona del dado: la ruleta, inclinada y con su grosor, necesita más que un dado. */
+const STAGE_DIE = 236;
+const STAGE_WHEEL = 290;
 
 export default function DecideScreen() {
   const t = useStrings();
@@ -97,7 +103,12 @@ export default function DecideScreen() {
     [mode, custom, t],
   );
   const solid = useMemo(() => solidForMode(mode, labels.length), [mode, labels.length]);
-  const kind = useMemo(() => textKind(solid, labels), [solid, labels]);
+  const isWheel = solid.shape === 'wheel';
+  // La moneda y el sí/no son sólidos 3D; el personalizado es una ruleta con un sector por opción.
+  const kind = useMemo(() => (solid.shape === 'wheel' ? null : textKind(solid, labels)), [solid, labels]);
+  const colors = useMemo(() => optionColors(labels), [labels]);
+  const { width: screenWidth } = useWindowDimensions();
+  const wheelRadius = Math.min(142, (screenWidth - 40) / 2 / 1.22);
   const canRoll = mode !== 'custom' || canRollFaces(custom);
 
   // Cambiar de modo o de sólido da un dado nuevo; editar los textos solo cambia lo que está escrito en él.
@@ -223,18 +234,31 @@ export default function DecideScreen() {
             <Text style={styles.title}>{t.decide.title}</Text>
           </View>
 
-          <View style={styles.stage}>
+          <View style={[styles.stage, { height: isWheel ? STAGE_WHEEL : STAGE_DIE }]}>
             <View style={styles.felt} />
-            <Die
-              key={dieKey}
-              kind={kind}
-              flat={false}
-              size={DIE_SIZE}
-              value={active?.target ?? 0}
-              rollKey={active?.n ?? 0}
-              shaking={phase === 'shaking'}
-              onLanded={handleLanded}
-            />
+            {kind ? (
+              <Die
+                key={dieKey}
+                kind={kind}
+                flat={false}
+                size={DIE_SIZE}
+                value={active?.target ?? 0}
+                rollKey={active?.n ?? 0}
+                shaking={phase === 'shaking'}
+                onLanded={handleLanded}
+              />
+            ) : (
+              <Wheel
+                key={dieKey}
+                labels={labels}
+                colors={colors}
+                radius={wheelRadius}
+                target={active?.target ?? 0}
+                rollKey={active?.n ?? 0}
+                shaking={phase === 'shaking'}
+                onLanded={handleLanded}
+              />
+            )}
           </View>
 
           <View style={styles.result} accessibilityLiveRegion="polite">
@@ -381,7 +405,7 @@ const styles = StyleSheet.create({
   header: { gap: 8 },
   kicker: { color: Palette.gold, fontSize: 12, fontWeight: '700', letterSpacing: 3 },
   title: { color: Palette.text, fontSize: 34, fontWeight: '800', lineHeight: 40 },
-  stage: { height: 236, alignItems: 'center', justifyContent: 'center' },
+  stage: { alignItems: 'center', justifyContent: 'center' },
   felt: {
     position: 'absolute',
     width: '110%',

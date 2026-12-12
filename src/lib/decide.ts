@@ -1,14 +1,14 @@
 /**
- * Dados de decisión: la moneda, el sí/no y un dado con las caras que escribe el usuario. Son funciones
- * puras (sin interfaz) para poder probarlas con un script.
+ * Dados de decisión: la moneda, el sí/no y una ruleta con las opciones que escribe el usuario. Son
+ * funciones puras (sin interfaz) para poder probarlas con un script.
  *
- * El dado es un sólido 3D que depende de cuántas opciones haya (moneda, cubo, octaedro…) y casi nunca
- * tiene tantas caras como opciones, así que las opciones se reparten por las caras en círculo: la cara
- * `v` lleva la opción `v % n`. Para que el sorteo sea exacto no se tira "una cara": se elige primero la
- * opción (todas con la misma probabilidad) y después una de las caras que la llevan.
+ * La moneda (2 tapas) y el sí/no (un d20 con diez caras de cada) son sólidos 3D con menos caras que
+ * opciones repetidas, así que las opciones se reparten por las caras en círculo: la cara `v` lleva la
+ * opción `v % n`. La ruleta tiene un sector por opción. En todos los casos el sorteo es exacto: se elige
+ * primero la opción (todas con la misma probabilidad) y después una de las caras que la llevan.
  */
 
-import { D12_TILT, DieKind } from './dice-kinds';
+import type { DieKind } from './dice-kinds';
 import type { ShapeName } from './polyhedra';
 
 export type DecideMode = 'coin' | 'yesno' | 'custom';
@@ -16,15 +16,15 @@ export const DECIDE_MODES: readonly DecideMode[] = ['coin', 'yesno', 'custom'];
 
 export const MIN_FACES = 2;
 export const MAX_FACES = 20;
-/** Más largo no cabe en la cara del dado con una letra legible. */
+/** Más largo no cabe en un sector de la ruleta con una letra legible. */
 export const MAX_FACE_LENGTH = 10;
 
-/** Caras con las que arranca el dado personalizado la primera vez. */
+/** Opciones con las que arranca la ruleta la primera vez. */
 export const DEFAULT_FACES = ['Pizza', 'Tacos', 'Sushi'];
 
 export const isDecideMode = (m: unknown): m is DecideMode => m === 'coin' || m === 'yesno' || m === 'custom';
 
-/** Quita espacios sobrantes, descarta las caras vacías y las recorta a lo que cabe en el dado. */
+/** Quita espacios sobrantes, descarta las opciones vacías y las recorta a lo que cabe en la ruleta. */
 export function cleanFaces(raw: readonly string[]): string[] {
   return raw
     .map((face) => Array.from(face.trim()).slice(0, MAX_FACE_LENGTH).join(''))
@@ -32,35 +32,18 @@ export function cleanFaces(raw: readonly string[]): string[] {
     .slice(0, MAX_FACES);
 }
 
-/** ¿Hay caras suficientes para tirar? (las vacías no cuentan). */
+/** ¿Hay opciones suficientes para tirar? (las vacías no cuentan). */
 export const canRollFaces = (raw: readonly string[]) => cleanFaces(raw).length >= MIN_FACES;
 
-// ─── Qué sólido toca ────────────────────────────────────────────────────────────────────────────
+// ─── Qué se dibuja ──────────────────────────────────────────────────────────────────────────────
 
-/** Sólido 3D del dado y cuántas caras físicas tiene. */
-export type Solid = { shape: ShapeName; faces: number };
+/** Qué se tira: un sólido 3D con `faces` caras físicas, o la ruleta con un sector por opción. */
+export type Solid = { shape: ShapeName; faces: number } | { shape: 'wheel'; faces: number };
 
-/** Cada sólido sirve hasta `upTo` opciones: según se añaden caras, el dado cambia de forma. */
-const SOLIDS: (Solid & { upTo: number })[] = [
-  { upTo: 2, shape: 'coin', faces: 2 },
-  { upTo: 6, shape: 'hexa', faces: 6 },
-  { upTo: 8, shape: 'octa', faces: 8 },
-  { upTo: 10, shape: 'trapezo', faces: 10 },
-  { upTo: 12, shape: 'dodeca', faces: 12 },
-  { upTo: MAX_FACES, shape: 'icosa', faces: 20 },
-];
-
-/** Sólido para `count` opciones (el más pequeño donde caben). */
-export function solidFor(count: number): Solid {
-  const solid = SOLIDS.find((s) => count <= s.upTo) ?? SOLIDS[SOLIDS.length - 1];
-  return { shape: solid.shape, faces: solid.faces };
-}
-
-/** El sí/no es siempre un d20 "oráculo" (diez caras de cada); la moneda y el personalizado siguen a `solidFor`. */
 export function solidForMode(mode: DecideMode, count: number): Solid {
-  if (mode === 'yesno') return { shape: 'icosa', faces: 20 };
   if (mode === 'coin') return { shape: 'coin', faces: 2 };
-  return solidFor(count);
+  if (mode === 'yesno') return { shape: 'icosa', faces: 20 };
+  return { shape: 'wheel', faces: count };
 }
 
 // ─── Sorteo ─────────────────────────────────────────────────────────────────────────────────────
@@ -69,8 +52,9 @@ export function solidForMode(mode: DecideMode, count: number): Solid {
 export const optionOf = (face: number, count: number) => face % count;
 
 /**
- * Cara física hacia la que se lanza el dado: primero una opción al azar (todas igual de probables) y
- * luego una de las caras que la llevan (`option`, `option + count`, `option + 2·count`…).
+ * Cara física (o sector) hacia la que se lanza: primero una opción al azar (todas igual de probables)
+ * y luego una de las caras que la llevan (`option`, `option + count`, `option + 2·count`…). En la ruleta
+ * `faces === count`, así que el resultado es la propia opción.
  */
 export function rollTarget(count: number, faces: number): number {
   const option = Math.floor(Math.random() * count);
@@ -92,27 +76,34 @@ const PALETTE: [string, string][] = [
   ['#c9b13f', '#7d6c12'],
 ];
 
-const COIN_FACE: [string, string] = ['#e2b04a', '#a06c12'];
-const COIN_RIM: [string, string] = ['#b78322', '#6f4a0a'];
-
-/** Radio de cada sólido en múltiplos del tamaño del dado (los de siempre, ver `KINDS`). */
-const RADIUS: Record<string, number> = { coin: 0.6, hexa: 0.87, octa: 0.74, trapezo: 0.72, dodeca: 0.7, icosa: 0.7 };
-
 /**
- * Dado 3D con el texto de cada opción. Cada texto distinto tiene su color (el mismo texto repetido
- * comparte color, así se ve el peso de una opción); la moneda es siempre dorada.
+ * Color de cada opción. Cada texto distinto tiene el suyo y un texto repetido comparte color, así
+ * se ve el peso de una opción. Cuando dos sectores vecinos tendrían el mismo color (por repetirse el
+ * texto o por dar la vuelta la paleta) la ruleta los separa con su divisor.
  */
-export function textKind(solid: Solid, labels: readonly string[]): DieKind {
-  const count = labels.length;
-  const values = Array.from({ length: solid.faces }, (_, i) => i);
-  const coin = solid.shape === 'coin';
-
+export function optionColors(labels: readonly string[]): [string, string][] {
   const colorOf = new Map<string, [string, string]>();
   for (const label of labels) {
     if (!colorOf.has(label)) colorOf.set(label, PALETTE[colorOf.size % PALETTE.length]);
   }
+  return labels.map((label) => colorOf.get(label)!);
+}
+
+const COIN_FACE: [string, string] = ['#e2b04a', '#a06c12'];
+const COIN_RIM: [string, string] = ['#b78322', '#6f4a0a'];
+
+/** Radio de cada sólido en múltiplos del tamaño del dado (los de siempre, ver `KINDS`). */
+const RADIUS: Partial<Record<ShapeName, number>> = { coin: 0.6, icosa: 0.7 };
+
+/** Dado 3D con el texto de cada opción: la moneda (dorada, con anillo grabado) o el d20 del sí/no. */
+export function textKind(solid: { shape: ShapeName; faces: number }, labels: readonly string[]): DieKind {
+  const count = labels.length;
+  const values = Array.from({ length: solid.faces }, (_, i) => i);
+  const coin = solid.shape === 'coin';
+  const colors = optionColors(labels);
+
   const faceColors: Record<number, [string, string]> = {};
-  for (const v of values) faceColors[v] = coin ? COIN_FACE : colorOf.get(labels[optionOf(v, count)])!;
+  for (const v of values) faceColors[v] = coin ? COIN_FACE : colors[optionOf(v, count)];
 
   return {
     id: `text-${solid.shape}`,
@@ -122,8 +113,7 @@ export function textKind(solid: Solid, labels: readonly string[]): DieKind {
     colors: coin ? COIN_RIM : PALETTE[0],
     faceColors,
     ring: coin,
-    radius: RADIUS[solid.shape],
-    tilt: solid.shape === 'dodeca' ? D12_TILT : undefined,
+    radius: RADIUS[solid.shape] ?? 0.7,
     // El canto de la moneda no tiene valor (NaN) y no lleva texto.
     label: (v) => (Number.isInteger(v) ? (labels[optionOf(v, count)] ?? '') : ''),
   };
