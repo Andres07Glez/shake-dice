@@ -23,6 +23,8 @@ export type DieKind = {
   colors: [string, string];
   /** Color propio de cada cara según su valor (si falta, la cara usa `colors`). Solo en 3D. */
   faceColors?: Record<number, [string, string]>;
+  /** Anillo grabado cerca del borde de las caras con valor (el de las monedas). Solo en 3D. */
+  ring?: boolean;
   /** Radio del dado (de su centro al vértice más lejano) en múltiplos de su tamaño. */
   radius: number;
   /** Elevación de la cámara en grados (por defecto la de `DEFAULT_TILT`). */

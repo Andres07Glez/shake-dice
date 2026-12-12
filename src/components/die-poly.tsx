@@ -1,5 +1,6 @@
 import {
   Canvas,
+  Circle,
   Group,
   LinearGradient,
   matchFont,
@@ -39,6 +40,9 @@ type Props = {
 const FONT_FAMILY = Platform.select({ ios: 'Helvetica', default: 'sans-serif' });
 const TEXT_COLOR = '#fffdf6';
 const SHADE_COLOR = '#1a0f00';
+/** Radio del anillo de la moneda, en fracción del radio de la cara, y cuánto del radio puede ocupar el texto dentro de él. */
+const RING_RADIUS = 0.86;
+const RING_TEXT_FIT = 0.78;
 
 /** Número (o esquina del d4) ya medido y colocado en coordenadas locales de la cara. */
 type Label = {
@@ -93,7 +97,8 @@ function useLabels(kind: DieKind, model: PolyModel, scale: number, fontSize: num
 function fitFontSize(kind: DieKind, model: PolyModel, scale: number) {
   // Solo cuentan las caras con texto: el canto de la moneda es una tira finísima que no lleva nada.
   const written = model.poly.faces.filter((_, i) => model.vertexValue !== null || !Number.isNaN(model.faceValue[i]));
-  const inradius = Math.min(...written.map((f) => f.inradius)) * scale;
+  // Con anillo (moneda) el texto tiene que quedar dentro de él.
+  const inradius = Math.min(...written.map((f) => f.inradius)) * scale * (kind.ring ? RING_TEXT_FIT : 1);
   if (model.vertexValue) return inradius * 0.7; // d4: números pequeños en las esquinas
   const ref = matchFont({ fontFamily: FONT_FAMILY, fontSize: 100, fontWeight: 'bold' });
   const widest = Math.max(...kind.values.map((v) => ref.measureText(kind.label(v)).width));
@@ -106,6 +111,8 @@ type FaceProps = {
   sides: SharedValue<PolySide[]>;
   /** Colores [claro, oscuro] de esta cara. */
   colors: [string, string];
+  /** Radio (px) del anillo grabado de la cara, o `null` si no lleva. */
+  ring: number | null;
   scale: number;
   size: number;
   font: SkFont;
@@ -114,7 +121,7 @@ type FaceProps = {
   engraved: boolean;
 };
 
-function PolyFaceView({ face, index, sides, colors, scale, size, font, labels, engraved }: FaceProps) {
+function PolyFaceView({ face, index, sides, colors, ring, scale, size, font, labels, engraved }: FaceProps) {
   // Las caras traseras llevan una matriz fuera del lienzo (ver `HIDDEN_MATRIX`), así que no hace falta
   // una opacidad aparte: Skia descarta sus trazos sin dibujarlos.
   const matrix = useDerivedValue(() => sides.value[index].matrix);
@@ -128,6 +135,7 @@ function PolyFaceView({ face, index, sides, colors, scale, size, font, labels, e
 
   const outline = Math.max(1, size * 0.022);
   const lift = Math.max(0.6, size * 0.012); // sombra del número, para que "grabe" la cara
+  const ringWidth = Math.max(1.5, size * 0.034);
 
   return (
     <Group matrix={matrix}>
@@ -135,6 +143,14 @@ function PolyFaceView({ face, index, sides, colors, scale, size, font, labels, e
         <LinearGradient start={vec(-reach, -reach)} end={vec(reach, reach)} colors={colors} />
       </Path>
       <Path path={path} color={SHADE_COLOR} opacity={shade} />
+
+      {/* Anillo grabado: una sombra desplazada y un filo claro encima, como el relieve de una moneda */}
+      {ring !== null && (
+        <>
+          <Circle cx={lift} cy={lift} r={ring} style="stroke" strokeWidth={ringWidth} color="rgba(0,0,0,0.35)" />
+          <Circle cx={0} cy={0} r={ring} style="stroke" strokeWidth={ringWidth} color="rgba(255,244,214,0.6)" />
+        </>
+      )}
 
       {labels.map((label, k) => (
         <Group
@@ -232,6 +248,7 @@ export function DiePoly({
             index={i}
             sides={sides}
             colors={kind.faceColors?.[model.faceValue[i]] ?? kind.colors}
+            ring={kind.ring && !Number.isNaN(model.faceValue[i]) ? model.poly.faces[i].inradius * scale * RING_RADIUS : null}
             scale={scale}
             size={size}
             font={font}

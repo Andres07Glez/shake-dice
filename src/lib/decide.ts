@@ -121,6 +121,7 @@ export function textKind(solid: Solid, labels: readonly string[]): DieKind {
     values,
     colors: coin ? COIN_RIM : PALETTE[0],
     faceColors,
+    ring: coin,
     radius: RADIUS[solid.shape],
     tilt: solid.shape === 'dodeca' ? D12_TILT : undefined,
     // El canto de la moneda no tiene valor (NaN) y no lleva texto.
