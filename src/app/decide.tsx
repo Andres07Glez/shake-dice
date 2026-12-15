@@ -22,6 +22,7 @@ import { Wheel } from '@/components/wheel';
 import { Palette } from '@/constants/dice-theme';
 import { useDiceSound } from '@/hooks/use-dice-sound';
 import { SHAKE_COOLDOWN_MS, useShake } from '@/hooks/use-shake';
+import { useTickSound } from '@/hooks/use-tick-sound';
 import { useStrings } from '@/i18n';
 import {
   canRollFaces,
@@ -78,6 +79,7 @@ export default function DecideScreen() {
   const phaseRef = useRef<Phase>('idle');
   const ignoreShakeUntil = useRef(0);
   const { play: playSound, playLoop: playSoundLoop, endLoop: endSoundLoop, muted, toggleMuted } = useDiceSound();
+  const playTick = useTickSound(muted);
 
   // Recupera lo último que se configuró y, después, lo va guardando.
   useEffect(() => {
@@ -134,6 +136,8 @@ export default function DecideScreen() {
       texts,
     });
     changePhase('landing');
+    // La ruleta no usa el sonido de dados: suena con sus propios clics (`useTickSound`).
+    if (isWheel) return;
     // Viniendo del agitado ya suena el bucle: se deja terminar en lugar de reiniciar el sonido.
     if (fromShake) endSoundLoop();
     else playSound();
@@ -149,7 +153,7 @@ export default function DecideScreen() {
     if (phaseRef.current !== 'idle' || !canRoll || Date.now() < ignoreShakeUntil.current) return;
     setSession((s) => (s ? { ...s, landed: false } : s));
     changePhase('shaking');
-    playSoundLoop();
+    if (!isWheel) playSoundLoop();
   }
   function stopShake() {
     if (phaseRef.current === 'shaking') land(true);
@@ -257,6 +261,7 @@ export default function DecideScreen() {
                 rollKey={active?.n ?? 0}
                 shaking={phase === 'shaking'}
                 onLanded={handleLanded}
+                onTick={playTick}
               />
             )}
           </View>

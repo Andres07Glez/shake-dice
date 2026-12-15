@@ -56,6 +56,8 @@ type Props = {
   /** Vibración suave en cada sector que pasa bajo la flecha y golpe al detenerse. */
   haptics?: boolean;
   onLanded?: () => void;
+  /** Se llama (con un mínimo de `SOUND_TICK_MIN_MS` entre llamadas) cada vez que un sector pasa bajo la flecha. */
+  onTick?: () => void;
 };
 
 const FONT_FAMILY = Platform.select({ ios: 'Helvetica', default: 'sans-serif' });
@@ -66,6 +68,8 @@ const SECTORS = 0.93;
 const BEZEL = 0.965;
 const HUB = 0.18;
 const TICK_MIN_MS = 60;
+/** Separación mínima entre clics de sonido: más junto sería un zumbido y saturaría los reproductores. */
+const SOUND_TICK_MIN_MS = 35;
 
 const FALLBACK_LABELS = ['?', '?'];
 const FALLBACK_COLORS: [string, string][] = [
@@ -79,7 +83,17 @@ const FALLBACK_COLORS: [string, string][] = [
  * con una desaceleración larga hasta dejar el sector elegido bajo la flecha; el sector ganador pulsa y
  * las bombillas parpadean. Va dentro de un `Canvas` propio y solo se dibuja lo que se mueve.
  */
-export function Wheel({ labels, colors, radius: R, target, rollKey, shaking = false, haptics = true, onLanded }: Props) {
+export function Wheel({
+  labels,
+  colors,
+  radius: R,
+  target,
+  rollKey,
+  shaking = false,
+  haptics = true,
+  onLanded,
+  onTick,
+}: Props) {
   const usable = labels.length >= 2;
   const names = usable ? labels : FALLBACK_LABELS;
   const palette = usable ? colors : FALLBACK_COLORS;
@@ -106,12 +120,15 @@ export function Wheel({ labels, colors, radius: R, target, rollKey, shaking = fa
   const wasShaking = useRef(false);
   const lastKey = useRef(rollKey);
   const lastTick = useRef(0);
+  const lastSoundTick = useRef(0);
   const targetRef = useRef(target);
   const landedRef = useRef(onLanded);
+  const tickRef = useRef(onTick);
   useEffect(() => {
     landedRef.current = onLanded;
+    tickRef.current = onTick;
     targetRef.current = target;
-  }, [onLanded, target]);
+  }, [onLanded, onTick, target]);
 
   // ─── Dibujo estático (se recalcula solo si cambian las opciones o el tamaño) ───
   const shapes = useMemo(() => {
@@ -182,8 +199,13 @@ export function Wheel({ labels, colors, radius: R, target, rollKey, shaking = fa
   const bulbsB = useDerivedValue(() => bulbOpacity(angle.value, flash.value, 1));
 
   const tick = useCallback(() => {
-    if (!haptics || shakingRef.current) return;
     const now = Date.now();
+    // El clic suena siempre (también agitando): con más opciones los sectores pasan más seguido y suenan más rápido.
+    if (now - lastSoundTick.current >= SOUND_TICK_MIN_MS) {
+      lastSoundTick.current = now;
+      tickRef.current?.();
+    }
+    if (!haptics || shakingRef.current) return;
     if (now - lastTick.current < TICK_MIN_MS) return;
     lastTick.current = now;
     Haptics.selectionAsync().catch(() => {});

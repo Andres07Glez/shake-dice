@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { loadMuted, saveMuted } from '@/lib/storage';
 
-const SOURCE = require('@/assets/audios/sonido-dado.mp3');
+const SOURCE = require('@/assets/audios/dice-roll.wav');
 
 /**
  * Sonido de dados: `play()` lo reproduce una vez desde el inicio y `playLoop()` lo repite
