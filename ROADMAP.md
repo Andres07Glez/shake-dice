@@ -82,17 +82,13 @@ el teléfono (diciembre de 2026).
 - [x] Quitar dependencias y assets sobrantes de la plantilla de Expo.
 - [x] Nombre de paquete definitivo: `com.andresglez.dados` (no se puede
       cambiar después de publicar).
-- [ ] **Sonidos sin copyright (próxima sesión, antes de publicar):** hoy hay un solo audio,
-      `assets/audios/sonido-dado.mp3`, que `src/hooks/use-dice-sound.ts` reproduce para todo (dados,
-      moneda, d20 de sí/no y ruleta), y no hay constancia de su origen ni de su licencia. Hay que
-      sustituirlo por sonidos con licencia clara que permita uso comercial sin atribución (CC0 o
-      equivalente), uno para los dados (y la moneda) y otro propio para la ruleta (un giro con su
-      "tic-tic" al frenar). Por hacer: elegir los archivos y comprobar la licencia de cada uno,
-      cambiar la fuente en el hook (que hoy carga un único `SOURCE`) para poder usar uno distinto por
-      pantalla, mantener el comportamiento del bucle de agitado y del silencio, y dejar en el repo un
-      archivo con el origen y la licencia de cada audio (sirve de prueba en la ficha de Play Store).
-      Ideas de dónde buscar, comprobando siempre la licencia concreta de cada archivo: Freesound
-      filtrando por CC0, los paquetes de audio de Kenney (CC0) o grabarlos uno mismo.
+- [x] **Sonidos sin copyright:** el audio antiguo (`sonido-dado.mp3`, sin origen conocido) se
+      sustituyó por dos sonidos CC0 documentados en `assets/audios/LICENSES.md`: `dice-roll.wav`
+      (Freesound, PatriGrief) para dados, moneda y sí/no, y `wheel-tick.wav` (Kenney, UI Audio) para la
+      ruleta. La ruleta ya no usa el sonido de dados: suena un clic por sector que pasa bajo la flecha
+      (`src/hooks/use-tick-sound.ts`, 4 reproductores en rotación, mínimo 35 ms entre clics), así que con
+      más opciones suena más rápido. **Pendiente:** probarlo en el teléfono (volumen, que no se corten los
+      clics a toda velocidad, que el bucle de agitado de los dados siga bien con el nuevo sonido).
 - [ ] Probar un APK real (aplazado hasta tener la v2 para aprovechar el cupo de builds de EAS): `npx eas-cli@latest build -p android --profile preview`
       (Skia, Reanimated 4 y React Compiler; revisar el rendimiento en gama baja).
 - [ ] Ficha de Play Console: ícono 512 px, imagen destacada 1024×500, capturas,
