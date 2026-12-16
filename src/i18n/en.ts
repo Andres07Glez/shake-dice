@@ -36,6 +36,8 @@ export const en: Strings = {
     backLabel: 'Back to the home screen',
     kicker: 'SETTINGS',
     title: 'Your way',
+    soundTitle: 'Sound',
+    soundHelp: 'The dice and the wheel make noise when they roll. You can also mute it with the 🔊 on each screen.',
     historyTitle: 'Show history',
     historyHelp: 'Shows the latest rolls below the dice. If you turn it off, they are not saved either.',
     clearHistory: 'Clear history',

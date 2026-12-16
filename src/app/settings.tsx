@@ -1,20 +1,62 @@
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Palette } from '@/constants/dice-theme';
 import { useSettings } from '@/hooks/use-settings';
 import { useStrings } from '@/i18n';
-import { clearHistory } from '@/lib/storage';
+import { clearHistory, loadMuted, saveMuted } from '@/lib/storage';
+
+/** Fila con un título, una ayuda y un interruptor. `value` es `null` mientras se lee el ajuste. */
+function SwitchRow({
+  title,
+  help,
+  value,
+  onChange,
+}: {
+  title: string;
+  help: string;
+  value: boolean | null;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <View style={styles.row}>
+      <View style={styles.rowText}>
+        <Text style={styles.rowTitle}>{title}</Text>
+        <Text style={styles.rowHelp}>{help}</Text>
+      </View>
+      <Switch
+        value={value ?? true}
+        disabled={value === null}
+        onValueChange={onChange}
+        accessibilityLabel={title}
+        trackColor={{ false: 'rgba(255, 255, 255, 0.18)', true: Palette.goldDark }}
+        thumbColor={value === false ? '#d9d4c4' : Palette.gold}
+      />
+    </View>
+  );
+}
 
 export default function SettingsScreen() {
   const t = useStrings();
   const insets = useSafeAreaInsets();
   const { settings, update } = useSettings();
   const [cleared, setCleared] = useState(false);
+  // El silencio es el mismo que el botón 🔊 de cada pantalla (`dado:muted`): aquí se ve al revés, como "Sonido".
+  const [soundOn, setSoundOn] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    loadMuted().then((muted) => setSoundOn(!muted));
+  }, []);
+
+  function toggleSound(value: boolean) {
+    Haptics.selectionAsync().catch(() => {});
+    setSoundOn(value);
+    saveMuted(!value);
+  }
 
   function toggleHistory(value: boolean) {
     Haptics.selectionAsync().catch(() => {});
@@ -46,20 +88,21 @@ export default function SettingsScreen() {
       </View>
 
       <View style={styles.card}>
-        <View style={styles.row}>
-          <View style={styles.rowText}>
-            <Text style={styles.rowTitle}>{t.settings.historyTitle}</Text>
-            <Text style={styles.rowHelp}>{t.settings.historyHelp}</Text>
-          </View>
-          <Switch
-            value={settings?.showHistory ?? true}
-            disabled={!settings}
-            onValueChange={toggleHistory}
-            accessibilityLabel={t.settings.historyTitle}
-            trackColor={{ false: 'rgba(255, 255, 255, 0.18)', true: Palette.goldDark }}
-            thumbColor={settings?.showHistory === false ? '#d9d4c4' : Palette.gold}
-          />
-        </View>
+        <SwitchRow
+          title={t.settings.soundTitle}
+          help={t.settings.soundHelp}
+          value={soundOn}
+          onChange={toggleSound}
+        />
+
+        <View style={styles.divider} />
+
+        <SwitchRow
+          title={t.settings.historyTitle}
+          help={t.settings.historyHelp}
+          value={settings ? settings.showHistory : null}
+          onChange={toggleHistory}
+        />
 
         <View style={styles.divider} />
 

@@ -40,6 +40,8 @@ export const es = {
     backLabel: 'Volver al inicio',
     kicker: 'AJUSTES',
     title: 'A tu manera',
+    soundTitle: 'Sonido',
+    soundHelp: 'Los dados y la ruleta suenan al lanzar. También puedes silenciarlo con el 🔊 de cada pantalla.',
     historyTitle: 'Mostrar historial',
     historyHelp: 'Enseña las últimas tiradas bajo los dados. Si lo apagas, tampoco se guardan.',
     clearHistory: 'Borrar historial',
