@@ -164,8 +164,11 @@ const SETTINGS_KEY = 'dado:settings';
 
 export type Volume = 'low' | 'medium' | 'high';
 export const VOLUMES: readonly Volume[] = ['low', 'medium', 'high'];
-/** Volumen del reproductor (0 a 1) de cada nivel; `high` es el sonido tal cual está grabado. */
-export const VOLUME_LEVEL: Record<Volume, number> = { low: 0.3, medium: 0.65, high: 1 };
+/**
+ * Volumen del reproductor (0 a 1) de cada nivel; `high` es el sonido tal cual está grabado. El oído no
+ * percibe el volumen de forma lineal (la mitad de amplitud apenas se nota), así que los niveles bajan rápido.
+ */
+export const VOLUME_LEVEL: Record<Volume, number> = { low: 0.15, medium: 0.5, high: 1 };
 
 /** Ajustes de la app. Cada campo nuevo necesita su valor por defecto en `DEFAULT_SETTINGS`. */
 export type Settings = {

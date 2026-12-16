@@ -1,26 +1,50 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
 import { loadSettings, saveSettings, Settings } from '@/lib/storage';
 
 /**
- * Ajustes guardados en el teléfono. `settings` es `null` hasta que se leen, para que ninguna pantalla
- * enseñe por un instante algo que el usuario tiene desactivado. Cada pantalla los lee al abrirse: los
- * ajustes solo se cambian desde `/settings`, que se abre antes de las demás pantallas.
+ * Los ajustes viven en un solo sitio (este módulo) y todos los `useSettings` de la app lo comparten. Antes
+ * cada llamada tenía su propia copia: al cambiar el volumen en `/settings`, el hook de sonido de esa misma
+ * pantalla no se enteraba y la vista previa sonaba igual.
+ */
+let current: Settings | null = null;
+let loading = false;
+const listeners = new Set<() => void>();
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+const getSnapshot = () => current;
+
+function publish(next: Settings) {
+  current = next;
+  listeners.forEach((listener) => listener());
+}
+
+/**
+ * Ajustes guardados en el teléfono. `settings` es `null` hasta que se leen la primera vez (después ya
+ * están en memoria), para que ninguna pantalla enseñe por un instante algo que el usuario tiene desactivado.
  */
 export function useSettings() {
-  const [settings, setSettings] = useState<Settings | null>(null);
+  const settings = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
   useEffect(() => {
-    loadSettings().then(setSettings);
+    if (current || loading) return;
+    loading = true;
+    loadSettings().then((loaded) => {
+      if (!current) publish(loaded);
+      loading = false;
+    });
   }, []);
 
   const update = useCallback((patch: Partial<Settings>) => {
-    setSettings((current) => {
-      if (!current) return current;
-      const next = { ...current, ...patch };
-      saveSettings(next);
-      return next;
-    });
+    if (!current) return;
+    const next = { ...current, ...patch };
+    saveSettings(next);
+    publish(next);
   }, []);
 
   return { settings, update };

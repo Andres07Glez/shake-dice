@@ -50,11 +50,12 @@ Ordenadas de mayor a menor impacto frente al esfuerzo.
    un agitado nuevo y contaba dos tiradas por un solo gesto).
 10. ✅ **Pantalla de ajustes:** engranaje en la cabecera del inicio que abre `src/app/settings.tsx` (con
     scroll). Tiene cinco ajustes, guardados en `dado:settings` (`src/lib/storage.ts`; los campos que
-    faltan en lo ya guardado toman su valor por defecto) y leídos por cada pantalla al abrirse con
-    `useSettings` (`src/hooks/use-settings.ts`; es `null` hasta que se leen, para no enseñar nada por un
-    instante):
+    faltan en lo ya guardado toman su valor por defecto) y compartidos por toda la app con
+    `useSettings` (`src/hooks/use-settings.ts`: un solo almacén en memoria con `useSyncExternalStore`, así un
+    cambio en `/settings` llega al instante a los hooks de sonido; es `null` hasta la primera lectura, para no
+    enseñar nada por un instante):
     - **Sonido:** el mismo silencio `dado:muted` que el botón 🔊 de cada pantalla, visto al revés.
-    - **Volumen** (bajo, medio, alto; por defecto alto): lo aplican `useDiceSound` y `useTickSound` al
+    - **Volumen** (bajo 0,15, medio 0,5, alto 1; por defecto alto): lo aplican `useDiceSound` y `useTickSound` al
       reproductor, y al elegirlo suena el dado para oírlo.
     - **Vibración:** todas las vibraciones pasan por `src/lib/haptics.ts` (`thump`, `selection`, `notify`),
       que las apaga de una vez; `_layout.tsx` carga el ajuste al arrancar.
