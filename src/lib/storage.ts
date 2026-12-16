@@ -166,16 +166,21 @@ const SETTINGS_KEY = 'dado:settings';
 export type Settings = {
   /** Enseñar (y guardar) las últimas tiradas bajo los dados. */
   showHistory: boolean;
+  /** Vibración al lanzar, elegir y aterrizar (ver `src/lib/haptics.ts`). */
+  haptics: boolean;
 };
 
-export const DEFAULT_SETTINGS: Settings = { showHistory: true };
+export const DEFAULT_SETTINGS: Settings = { showHistory: true, haptics: true };
 
 export async function loadSettings(): Promise<Settings> {
   try {
     const raw = await AsyncStorage.getItem(SETTINGS_KEY);
     if (!raw) return DEFAULT_SETTINGS;
     const p = JSON.parse(raw) as Partial<Settings> | null;
-    return { showHistory: typeof p?.showHistory === 'boolean' ? p.showHistory : DEFAULT_SETTINGS.showHistory };
+    return {
+      showHistory: typeof p?.showHistory === 'boolean' ? p.showHistory : DEFAULT_SETTINGS.showHistory,
+      haptics: typeof p?.haptics === 'boolean' ? p.haptics : DEFAULT_SETTINGS.haptics,
+    };
   } catch {
     return DEFAULT_SETTINGS;
   }

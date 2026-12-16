@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -8,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Palette } from '@/constants/dice-theme';
 import { useSettings } from '@/hooks/use-settings';
 import { useStrings } from '@/i18n';
+import { notify, selection, setHapticsEnabled } from '@/lib/haptics';
 import { clearHistory, loadMuted, saveMuted } from '@/lib/storage';
 
 /** Fila con un título, una ayuda y un interruptor. `value` es `null` mientras se lee el ajuste. */
@@ -53,18 +53,25 @@ export default function SettingsScreen() {
   }, []);
 
   function toggleSound(value: boolean) {
-    Haptics.selectionAsync().catch(() => {});
+    selection();
     setSoundOn(value);
     saveMuted(!value);
   }
 
+  function toggleHaptics(value: boolean) {
+    // Se activa antes de dar el toque: al encenderla se nota, y al apagarla ya no vibra.
+    setHapticsEnabled(value);
+    update({ haptics: value });
+    selection();
+  }
+
   function toggleHistory(value: boolean) {
-    Haptics.selectionAsync().catch(() => {});
+    selection();
     update({ showHistory: value });
   }
 
   async function clear() {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    notify('success');
     await clearHistory();
     setCleared(true);
   }
@@ -93,6 +100,15 @@ export default function SettingsScreen() {
           help={t.settings.soundHelp}
           value={soundOn}
           onChange={toggleSound}
+        />
+
+        <View style={styles.divider} />
+
+        <SwitchRow
+          title={t.settings.hapticsTitle}
+          help={t.settings.hapticsHelp}
+          value={settings ? settings.haptics : null}
+          onChange={toggleHaptics}
         />
 
         <View style={styles.divider} />

@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -7,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Palette } from '@/constants/dice-theme';
 import { useStrings } from '@/i18n';
+import { selection } from '@/lib/haptics';
 import { Game, GAMES } from '@/lib/games';
 
 function GameCard({ game, index }: { game: Game; index: number }) {
@@ -16,7 +16,7 @@ function GameCard({ game, index }: { game: Game; index: number }) {
     <Animated.View entering={FadeInDown.delay(60 + index * 70).duration(320)}>
       <Pressable
         onPress={() => {
-          Haptics.selectionAsync().catch(() => {});
+          selection();
           router.push({ pathname: '/game', params: { id: game.id } });
         }}
         accessibilityRole="button"

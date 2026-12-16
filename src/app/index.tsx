@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -9,6 +8,7 @@ import { DIE_2D_BOX, Die2D } from '@/components/die-2d';
 import { Die3D } from '@/components/die-3d';
 import { Palette } from '@/constants/dice-theme';
 import { useStrings } from '@/i18n';
+import { selection } from '@/lib/haptics';
 import { FLAT_FROM_COUNT, rollDie } from '@/lib/dice3d';
 import { DiceCount, loadMode, MAX_DICE, saveMode } from '@/lib/storage';
 
@@ -47,7 +47,7 @@ export default function SelectScreen() {
   function choose(count: DiceCount) {
     setSelected(count);
     previewRoll(count);
-    Haptics.selectionAsync().catch(() => {});
+    selection();
   }
 
   function start() {

@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -25,6 +24,7 @@ import { useSettings } from '@/hooks/use-settings';
 import { SHAKE_COOLDOWN_MS, useShake } from '@/hooks/use-shake';
 import { useTickSound } from '@/hooks/use-tick-sound';
 import { useStrings } from '@/i18n';
+import { notify, selection, thump } from '@/lib/haptics';
 import {
   canRollFaces,
   cleanFaces,
@@ -149,7 +149,7 @@ export default function DecideScreen() {
 
   function roll() {
     if (phaseRef.current !== 'idle' || !canRoll) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    thump('light');
     land(false);
   }
 
@@ -173,13 +173,13 @@ export default function DecideScreen() {
       const label = labels[optionOf(active.target, labels.length)];
       setHistory((h) => ({ mode, items: [label, ...(h.mode === mode ? h.items : [])].slice(0, RECENT_LIMIT) }));
     }
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    notify('success');
   }
 
   function chooseMode(next: DecideMode) {
     if (next === mode || rolling) return;
     setMode(next);
-    Haptics.selectionAsync().catch(() => {});
+    selection();
   }
 
   /** Lleva el campo que se está editando a la parte de arriba de la zona visible (sobre el teclado). */
@@ -200,12 +200,12 @@ export default function DecideScreen() {
     if (custom.length >= MAX_FACES) return;
     setCustom([...custom, '']);
     setNewRow(custom.length); // la cara nueva toma el foco: se puede escribir sin tocar nada más
-    Haptics.selectionAsync().catch(() => {});
+    selection();
   };
   const removeFace = (index: number) => {
     setCustom((faces) => (faces.length > MIN_FACES ? faces.filter((_, i) => i !== index) : faces));
     setNewRow(-1);
-    Haptics.selectionAsync().catch(() => {});
+    selection();
   };
 
   return (

@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -12,6 +11,7 @@ import { Palette } from '@/constants/dice-theme';
 import { useDiceSound } from '@/hooks/use-dice-sound';
 import { useSettings } from '@/hooks/use-settings';
 import { SHAKE_COOLDOWN_MS, useShake } from '@/hooks/use-shake';
+import { notify, thump } from '@/lib/haptics';
 import { rollKind } from '@/lib/dice-kinds';
 import { type Strings, useStrings } from '@/i18n';
 import { FLAT_FROM_COUNT } from '@/lib/dice3d';
@@ -108,7 +108,7 @@ export default function RollScreen() {
   const roll = useCallback(() => {
     if (phaseRef.current !== 'idle') return;
     setShown(null);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    thump('light');
     land();
   }, [land]);
 
@@ -135,7 +135,7 @@ export default function RollScreen() {
     ignoreShakeUntil.current = Date.now() + SHAKE_COOLDOWN_MS;
     changePhase('idle');
     setShown(result);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    notify('success');
     if (!showHistory) return;
     const entry: RollEntry = rpg
       ? { id: Date.now(), values: result, sides: spec.sides, modifier: spec.modifier, advantage: spec.advantage }

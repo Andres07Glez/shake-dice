@@ -50,15 +50,17 @@ Ordenadas de mayor a menor impacto frente al esfuerzo.
    un agitado nuevo y contaba dos tiradas por un solo gesto).
 10. ✅ **Pantalla de ajustes (primera versión):** engranaje en la cabecera del inicio que abre
     `src/app/settings.tsx`. Por ahora tiene un interruptor **Sonido** (el mismo silencio `dado:muted`
-    que el botón 🔊 de cada pantalla, visto al revés), un interruptor **Mostrar historial** (a varias
-    personas les molestaba) y un botón **Borrar historial**. Apagado, `/roll` (dados clásicos y rol) y
+    que el botón 🔊 de cada pantalla, visto al revés), un interruptor **Vibración** (todas las
+    vibraciones pasan por `src/lib/haptics.ts`, que las apaga de una vez; `_layout.tsx` carga el ajuste al
+    arrancar), un interruptor **Mostrar historial** (a varias personas les molestaba) y un botón
+    **Borrar historial**. Apagado, `/roll` (dados clásicos y rol) y
     `/decide` ocultan las últimas tiradas y dejan de anotarlas; lo ya guardado se conserva hasta que
     se borra. Por defecto está activado. Los ajustes se guardan en `dado:settings`
     (`src/lib/storage.ts`) y cada pantalla los lee al abrirse con `useSettings`
     (`src/hooks/use-settings.ts`; es `null` hasta que se leen, para no enseñar nada por un
     instante). Comprobado en la versión web (el interruptor se guarda y oculta o enseña el historial
     en `/roll`); **falta probarlo en el teléfono**, sobre todo que el engranaje no apriete el inicio
-    en pantallas pequeñas. Aquí caben después: vibración on/off, volumen y pantalla encendida (punto 8).
+    en pantallas pequeñas. Aquí caben después: volumen y pantalla encendida (punto 8).
 
 **Recomendación:** publicar primero la versión actual ya limpia y, como versión 2, sumar los
 dados de rol (1) junto con el selector de cantidad de dados (2).
