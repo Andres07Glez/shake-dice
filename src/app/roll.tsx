@@ -10,6 +10,7 @@ import { INITIAL_INDEX, layoutFor } from '@/components/dice-layout';
 import { Die } from '@/components/die';
 import { Palette } from '@/constants/dice-theme';
 import { useDiceSound } from '@/hooks/use-dice-sound';
+import { useSettings } from '@/hooks/use-settings';
 import { SHAKE_COOLDOWN_MS, useShake } from '@/hooks/use-shake';
 import { rollKind } from '@/lib/dice-kinds';
 import { type Strings, useStrings } from '@/i18n';
@@ -67,6 +68,9 @@ export default function RollScreen() {
   const [phase, setPhase] = useState<Phase>('idle');
   const rolling = phase !== 'idle';
   const [history, setHistory] = useState<RollEntry[]>([]);
+  // Hasta que se leen los ajustes no se enseña ni se guarda nada (ver `useSettings`).
+  const { settings } = useSettings();
+  const showHistory = settings?.showHistory === true;
 
   const { play: playSound, playLoop: playSoundLoop, endLoop: endSoundLoop, muted, toggleMuted } = useDiceSound();
   const phaseRef = useRef<Phase>('idle');
@@ -132,6 +136,7 @@ export default function RollScreen() {
     changePhase('idle');
     setShown(result);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    if (!showHistory) return;
     const entry: RollEntry = rpg
       ? { id: Date.now(), values: result, sides: spec.sides, modifier: spec.modifier, advantage: spec.advantage }
       : { id: Date.now(), values: result };
@@ -139,7 +144,7 @@ export default function RollScreen() {
     historyRef.current = updated;
     setHistory(updated);
     saveHistory(updated);
-  }, [count, rpg, spec, changePhase]);
+  }, [count, rpg, spec, changePhase, showHistory]);
 
   useShake(startShake, stopShake);
 
@@ -222,7 +227,7 @@ export default function RollScreen() {
         )}
       </View>
 
-      {history.length > 0 && (
+      {showHistory && history.length > 0 && (
         <Animated.View entering={FadeIn} style={styles.history}>
           <Text style={styles.historyLabel}>{t.rollScreen.recent}</Text>
           <View style={styles.chips}>

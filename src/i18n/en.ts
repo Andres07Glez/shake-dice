@@ -28,6 +28,18 @@ export const en: Strings = {
     pickOption: 'Pick an option',
     decideLabel: 'Decision dice',
     decideTitle: 'Decide',
+    settingsLabel: 'Settings',
+  },
+
+  settings: {
+    back: '‹  Back',
+    backLabel: 'Back to the home screen',
+    kicker: 'SETTINGS',
+    title: 'Your way',
+    historyTitle: 'Show history',
+    historyHelp: 'Shows the latest rolls below the dice. If you turn it off, they are not saved either.',
+    clearHistory: 'Clear history',
+    historyCleared: 'History cleared',
   },
 
   decide: {

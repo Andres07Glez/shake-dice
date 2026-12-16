@@ -65,7 +65,17 @@ export default function SelectScreen() {
       colors={[Palette.bgTop, Palette.bgMid, Palette.bgBottom]}
       style={[styles.screen, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>
       <View style={styles.header}>
-        <Text style={styles.kicker}>{t.select.kicker}</Text>
+        <View style={styles.kickerRow}>
+          <Text style={styles.kicker}>{t.select.kicker}</Text>
+          <Pressable
+            onPress={() => router.push('/settings')}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={t.select.settingsLabel}
+            style={({ pressed }) => [styles.settingsButton, pressed && { opacity: 0.7 }]}>
+            <Text style={styles.settingsIcon}>⚙️</Text>
+          </Pressable>
+        </View>
         <Text style={styles.title}>{t.select.title}</Text>
       </View>
 
@@ -185,6 +195,10 @@ export default function SelectScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, paddingHorizontal: 20, justifyContent: 'space-between' },
   header: { gap: 10, paddingTop: 12 },
+  kickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  // Los márgenes negativos dejan la fila tan alta como el texto, para no alargar una pantalla sin scroll.
+  settingsButton: { width: 36, height: 36, marginVertical: -12, alignItems: 'center', justifyContent: 'center' },
+  settingsIcon: { fontSize: 22 },
   kicker: { color: Palette.gold, fontSize: 12, fontWeight: '700', letterSpacing: 3 },
   title: { color: Palette.text, fontSize: 36, fontWeight: '800', lineHeight: 42 },
   card: {

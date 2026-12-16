@@ -32,6 +32,18 @@ export const es = {
     pickOption: 'Elige una opción',
     decideLabel: 'Dados de decisión',
     decideTitle: 'Decidir',
+    settingsLabel: 'Ajustes',
+  },
+
+  settings: {
+    back: '‹  Volver',
+    backLabel: 'Volver al inicio',
+    kicker: 'AJUSTES',
+    title: 'A tu manera',
+    historyTitle: 'Mostrar historial',
+    historyHelp: 'Enseña las últimas tiradas bajo los dados. Si lo apagas, tampoco se guardan.',
+    clearHistory: 'Borrar historial',
+    historyCleared: 'Historial borrado',
   },
 
   decide: {

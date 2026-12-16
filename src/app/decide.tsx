@@ -21,6 +21,7 @@ import { Die } from '@/components/die';
 import { Wheel } from '@/components/wheel';
 import { Palette } from '@/constants/dice-theme';
 import { useDiceSound } from '@/hooks/use-dice-sound';
+import { useSettings } from '@/hooks/use-settings';
 import { SHAKE_COOLDOWN_MS, useShake } from '@/hooks/use-shake';
 import { useTickSound } from '@/hooks/use-tick-sound';
 import { useStrings } from '@/i18n';
@@ -80,6 +81,9 @@ export default function DecideScreen() {
   const ignoreShakeUntil = useRef(0);
   const { play: playSound, playLoop: playSoundLoop, endLoop: endSoundLoop, muted, toggleMuted } = useDiceSound();
   const playTick = useTickSound(muted);
+  // Hasta que se leen los ajustes no se enseña ni se anota nada (ver `useSettings`).
+  const { settings } = useSettings();
+  const showHistory = settings?.showHistory === true;
 
   // Recupera lo último que se configuró y, después, lo va guardando.
   useEffect(() => {
@@ -165,7 +169,7 @@ export default function DecideScreen() {
     ignoreShakeUntil.current = Date.now() + SHAKE_COOLDOWN_MS;
     changePhase('idle');
     setSession((s) => (s ? { ...s, landed: true } : s));
-    if (active) {
+    if (active && showHistory) {
       const label = labels[optionOf(active.target, labels.length)];
       setHistory((h) => ({ mode, items: [label, ...(h.mode === mode ? h.items : [])].slice(0, RECENT_LIMIT) }));
     }
@@ -284,7 +288,7 @@ export default function DecideScreen() {
             )}
           </View>
 
-          {recent.length > 0 && (
+          {showHistory && recent.length > 0 && (
             <Animated.View entering={FadeIn} style={styles.history}>
               <Text style={styles.sectionLabel}>{t.rollScreen.recent}</Text>
               <View style={styles.chips}>

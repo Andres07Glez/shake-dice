@@ -150,4 +150,41 @@ export async function saveHistory(history: RollEntry[]): Promise<void> {
   }
 }
 
+export async function clearHistory(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(HISTORY_KEY);
+  } catch {
+    // ignorar
+  }
+}
+
 export const HISTORY_LIMIT = MAX_HISTORY;
+
+const SETTINGS_KEY = 'dado:settings';
+
+/** Ajustes de la app. Cada campo nuevo necesita su valor por defecto en `DEFAULT_SETTINGS`. */
+export type Settings = {
+  /** Enseñar (y guardar) las últimas tiradas bajo los dados. */
+  showHistory: boolean;
+};
+
+export const DEFAULT_SETTINGS: Settings = { showHistory: true };
+
+export async function loadSettings(): Promise<Settings> {
+  try {
+    const raw = await AsyncStorage.getItem(SETTINGS_KEY);
+    if (!raw) return DEFAULT_SETTINGS;
+    const p = JSON.parse(raw) as Partial<Settings> | null;
+    return { showHistory: typeof p?.showHistory === 'boolean' ? p.showHistory : DEFAULT_SETTINGS.showHistory };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+export async function saveSettings(settings: Settings): Promise<void> {
+  try {
+    await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // ignorar
+  }
+}
