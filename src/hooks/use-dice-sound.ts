@@ -52,7 +52,8 @@ export function useDiceSound() {
         // El reproductor es un objeto nativo: `loop` solo se puede cambiar asignándolo.
         // eslint-disable-next-line react-hooks/immutability
         player.loop = loop;
-        player.seekTo(0);
+        // `seekTo` devuelve una promesa: si el reproductor ya se liberó falla después, fuera de este `try`.
+        Promise.resolve(player.seekTo(0)).catch(() => {});
         player.play();
       } catch {
         // si el audio falla, la app sigue funcionando sin sonido

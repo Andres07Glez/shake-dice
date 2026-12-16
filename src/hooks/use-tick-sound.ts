@@ -17,6 +17,15 @@ export function useTickSound(muted: boolean) {
   const c = useAudioPlayer(SOURCE);
   const d = useAudioPlayer(SOURCE);
   const next = useRef(0);
+  // Al salir de la pantalla los reproductores se liberan, pero aún pueden llegar clics en cola de la
+  // ruleta que seguía girando: después de salir no se toca ningún reproductor.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   const { settings } = useSettings();
   const level = VOLUME_LEVEL[settings?.volume ?? 'high'];
 
@@ -32,12 +41,13 @@ export function useTickSound(muted: boolean) {
   }, [level, a, b, c, d]);
 
   return useCallback(() => {
-    if (muted) return;
+    if (muted || !alive.current) return;
     const players = [a, b, c, d];
     const player = players[next.current];
     next.current = (next.current + 1) % players.length;
     try {
-      player.seekTo(0);
+      // `seekTo` devuelve una promesa: si el reproductor ya se liberó falla después, fuera de este `try`.
+      Promise.resolve(player.seekTo(0)).catch(() => {});
       player.play();
     } catch {
       // si el audio falla, la ruleta sigue funcionando sin sonido
