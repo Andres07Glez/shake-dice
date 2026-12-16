@@ -40,6 +40,8 @@ export const en: Strings = {
     soundHelp: 'The dice and the wheel make noise when they roll. You can also mute it with the 🔊 on each screen.',
     hapticsTitle: 'Vibration',
     hapticsHelp: 'Your phone vibrates when you roll, when the dice land and as each wheel sector goes by.',
+    keepAwakeTitle: 'Keep screen on',
+    keepAwakeHelp: 'The screen does not turn off by itself while you roll, play or decide.',
     historyTitle: 'Show history',
     historyHelp: 'Shows the latest rolls below the dice. If you turn it off, they are not saved either.',
     clearHistory: 'Clear history',

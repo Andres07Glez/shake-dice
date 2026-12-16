@@ -168,9 +168,11 @@ export type Settings = {
   showHistory: boolean;
   /** Vibración al lanzar, elegir y aterrizar (ver `src/lib/haptics.ts`). */
   haptics: boolean;
+  /** Mantener la pantalla encendida mientras se tiran los dados. */
+  keepAwake: boolean;
 };
 
-export const DEFAULT_SETTINGS: Settings = { showHistory: true, haptics: true };
+export const DEFAULT_SETTINGS: Settings = { showHistory: true, haptics: true, keepAwake: true };
 
 export async function loadSettings(): Promise<Settings> {
   try {
@@ -180,6 +182,7 @@ export async function loadSettings(): Promise<Settings> {
     return {
       showHistory: typeof p?.showHistory === 'boolean' ? p.showHistory : DEFAULT_SETTINGS.showHistory,
       haptics: typeof p?.haptics === 'boolean' ? p.haptics : DEFAULT_SETTINGS.haptics,
+      keepAwake: typeof p?.keepAwake === 'boolean' ? p.keepAwake : DEFAULT_SETTINGS.keepAwake,
     };
   } catch {
     return DEFAULT_SETTINGS;

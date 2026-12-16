@@ -20,6 +20,7 @@ import { Die } from '@/components/die';
 import { Wheel } from '@/components/wheel';
 import { Palette } from '@/constants/dice-theme';
 import { useDiceSound } from '@/hooks/use-dice-sound';
+import { useScreenAwake } from '@/hooks/use-screen-awake';
 import { useSettings } from '@/hooks/use-settings';
 import { SHAKE_COOLDOWN_MS, useShake } from '@/hooks/use-shake';
 import { useTickSound } from '@/hooks/use-tick-sound';
@@ -84,6 +85,7 @@ export default function DecideScreen() {
   // Hasta que se leen los ajustes no se enseña ni se anota nada (ver `useSettings`).
   const { settings } = useSettings();
   const showHistory = settings?.showHistory === true;
+  useScreenAwake(settings?.keepAwake === true);
 
   // Recupera lo último que se configuró y, después, lo va guardando.
   useEffect(() => {

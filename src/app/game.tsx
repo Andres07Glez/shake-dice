@@ -9,6 +9,8 @@ import { GamePanel } from '@/components/game-panels';
 import { HoldDice } from '@/components/hold-dice';
 import { Palette } from '@/constants/dice-theme';
 import { useDiceSound } from '@/hooks/use-dice-sound';
+import { useScreenAwake } from '@/hooks/use-screen-awake';
+import { useSettings } from '@/hooks/use-settings';
 import { SHAKE_COOLDOWN_MS, useShake } from '@/hooks/use-shake';
 import { useStrings } from '@/i18n';
 import { notify, selection, thump } from '@/lib/haptics';
@@ -67,6 +69,8 @@ function GameTable({ game }: { game: Game }) {
   const counter = useRef(0);
 
   const { play: playSound, playLoop: playSoundLoop, endLoop: endSoundLoop, muted, toggleMuted } = useDiceSound();
+  const { settings } = useSettings();
+  useScreenAwake(settings?.keepAwake === true);
 
   const setHeld = (next: boolean[]) => {
     heldRef.current = next;

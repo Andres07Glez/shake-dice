@@ -9,6 +9,7 @@ import { INITIAL_INDEX, layoutFor } from '@/components/dice-layout';
 import { Die } from '@/components/die';
 import { Palette } from '@/constants/dice-theme';
 import { useDiceSound } from '@/hooks/use-dice-sound';
+import { useScreenAwake } from '@/hooks/use-screen-awake';
 import { useSettings } from '@/hooks/use-settings';
 import { SHAKE_COOLDOWN_MS, useShake } from '@/hooks/use-shake';
 import { notify, thump } from '@/lib/haptics';
@@ -71,6 +72,7 @@ export default function RollScreen() {
   // Hasta que se leen los ajustes no se enseña ni se guarda nada (ver `useSettings`).
   const { settings } = useSettings();
   const showHistory = settings?.showHistory === true;
+  useScreenAwake(settings?.keepAwake === true);
 
   const { play: playSound, playLoop: playSoundLoop, endLoop: endSoundLoop, muted, toggleMuted } = useDiceSound();
   const phaseRef = useRef<Phase>('idle');

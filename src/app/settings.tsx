@@ -65,6 +65,11 @@ export default function SettingsScreen() {
     selection();
   }
 
+  function toggleKeepAwake(value: boolean) {
+    selection();
+    update({ keepAwake: value });
+  }
+
   function toggleHistory(value: boolean) {
     selection();
     update({ showHistory: value });
@@ -109,6 +114,15 @@ export default function SettingsScreen() {
           help={t.settings.hapticsHelp}
           value={settings ? settings.haptics : null}
           onChange={toggleHaptics}
+        />
+
+        <View style={styles.divider} />
+
+        <SwitchRow
+          title={t.settings.keepAwakeTitle}
+          help={t.settings.keepAwakeHelp}
+          value={settings ? settings.keepAwake : null}
+          onChange={toggleKeepAwake}
         />
 
         <View style={styles.divider} />
