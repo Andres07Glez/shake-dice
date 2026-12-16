@@ -1,7 +1,8 @@
 import { useAudioPlayer } from 'expo-audio';
 import { useCallback, useEffect, useState } from 'react';
 
-import { loadMuted, saveMuted } from '@/lib/storage';
+import { useSettings } from '@/hooks/use-settings';
+import { loadMuted, saveMuted, VOLUME_LEVEL } from '@/lib/storage';
 
 const SOURCE = require('@/assets/audios/dice-roll.wav');
 
@@ -12,10 +13,27 @@ const SOURCE = require('@/assets/audios/dice-roll.wav');
 export function useDiceSound() {
   const player = useAudioPlayer(SOURCE);
   const [muted, setMuted] = useState(false);
+  // `ready` es `false` hasta leer el silencio guardado, para que un interruptor no enseñe un valor falso.
+  const [ready, setReady] = useState(false);
+  const { settings } = useSettings();
+  const level = VOLUME_LEVEL[settings?.volume ?? 'high'];
 
   useEffect(() => {
-    loadMuted().then(setMuted);
+    loadMuted().then((saved) => {
+      setMuted(saved);
+      setReady(true);
+    });
   }, []);
+
+  // El volumen elegido en ajustes (el reproductor es un objeto nativo: solo se cambia asignándolo).
+  useEffect(() => {
+    try {
+      // eslint-disable-next-line react-hooks/immutability
+      player.volume = level;
+    } catch {
+      // ignorar
+    }
+  }, [level, player]);
 
   // Al silenciar, se corta también el sonido que esté sonando (p. ej. el bucle del agitado).
   useEffect(() => {
@@ -63,5 +81,5 @@ export function useDiceSound() {
     });
   }, []);
 
-  return { play, playLoop, endLoop, muted, toggleMuted };
+  return { play, playLoop, endLoop, muted, ready, toggleMuted };
 }

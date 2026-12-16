@@ -42,6 +42,8 @@ export const es = {
     title: 'A tu manera',
     soundTitle: 'Sonido',
     soundHelp: 'Los dados y la ruleta suenan al lanzar. También puedes silenciarlo con el 🔊 de cada pantalla.',
+    volumeTitle: 'Volumen',
+    volumeLevels: { low: 'Bajo', medium: 'Medio', high: 'Alto' },
     hapticsTitle: 'Vibración',
     hapticsHelp: 'El teléfono vibra al lanzar, al aterrizar los dados y al pasar cada sector de la ruleta.',
     keepAwakeTitle: 'Pantalla encendida',

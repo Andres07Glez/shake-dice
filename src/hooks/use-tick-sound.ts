@@ -1,5 +1,8 @@
 import { useAudioPlayer } from 'expo-audio';
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
+
+import { useSettings } from '@/hooks/use-settings';
+import { VOLUME_LEVEL } from '@/lib/storage';
 
 const SOURCE = require('@/assets/audios/wheel-tick.wav');
 
@@ -14,6 +17,19 @@ export function useTickSound(muted: boolean) {
   const c = useAudioPlayer(SOURCE);
   const d = useAudioPlayer(SOURCE);
   const next = useRef(0);
+  const { settings } = useSettings();
+  const level = VOLUME_LEVEL[settings?.volume ?? 'high'];
+
+  // El volumen elegido en ajustes, igual para los cuatro reproductores.
+  useEffect(() => {
+    for (const player of [a, b, c, d]) {
+      try {
+        player.volume = level;
+      } catch {
+        // ignorar
+      }
+    }
+  }, [level, a, b, c, d]);
 
   return useCallback(() => {
     if (muted) return;

@@ -162,6 +162,11 @@ export const HISTORY_LIMIT = MAX_HISTORY;
 
 const SETTINGS_KEY = 'dado:settings';
 
+export type Volume = 'low' | 'medium' | 'high';
+export const VOLUMES: readonly Volume[] = ['low', 'medium', 'high'];
+/** Volumen del reproductor (0 a 1) de cada nivel; `high` es el sonido tal cual está grabado. */
+export const VOLUME_LEVEL: Record<Volume, number> = { low: 0.3, medium: 0.65, high: 1 };
+
 /** Ajustes de la app. Cada campo nuevo necesita su valor por defecto en `DEFAULT_SETTINGS`. */
 export type Settings = {
   /** Enseñar (y guardar) las últimas tiradas bajo los dados. */
@@ -170,9 +175,11 @@ export type Settings = {
   haptics: boolean;
   /** Mantener la pantalla encendida mientras se tiran los dados. */
   keepAwake: boolean;
+  /** Volumen de los sonidos de dados y ruleta. */
+  volume: Volume;
 };
 
-export const DEFAULT_SETTINGS: Settings = { showHistory: true, haptics: true, keepAwake: true };
+export const DEFAULT_SETTINGS: Settings = { showHistory: true, haptics: true, keepAwake: true, volume: 'high' };
 
 export async function loadSettings(): Promise<Settings> {
   try {
@@ -183,6 +190,7 @@ export async function loadSettings(): Promise<Settings> {
       showHistory: typeof p?.showHistory === 'boolean' ? p.showHistory : DEFAULT_SETTINGS.showHistory,
       haptics: typeof p?.haptics === 'boolean' ? p.haptics : DEFAULT_SETTINGS.haptics,
       keepAwake: typeof p?.keepAwake === 'boolean' ? p.keepAwake : DEFAULT_SETTINGS.keepAwake,
+      volume: VOLUMES.find((v) => v === p?.volume) ?? DEFAULT_SETTINGS.volume,
     };
   } catch {
     return DEFAULT_SETTINGS;

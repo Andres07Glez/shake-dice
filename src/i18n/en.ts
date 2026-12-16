@@ -38,6 +38,8 @@ export const en: Strings = {
     title: 'Your way',
     soundTitle: 'Sound',
     soundHelp: 'The dice and the wheel make noise when they roll. You can also mute it with the 🔊 on each screen.',
+    volumeTitle: 'Volume',
+    volumeLevels: { low: 'Low', medium: 'Medium', high: 'High' },
     hapticsTitle: 'Vibration',
     hapticsHelp: 'Your phone vibrates when you roll, when the dice land and as each wheel sector goes by.',
     keepAwakeTitle: 'Keep screen on',
