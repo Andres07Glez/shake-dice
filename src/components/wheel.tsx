@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import {
   BlurMask,
   Canvas,
@@ -27,7 +26,7 @@ import {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { thump } from '@/lib/haptics';
+import { selection, thump } from '@/lib/haptics';
 import {
   bulbOpacity,
   brakeDuration,
@@ -208,7 +207,7 @@ export function Wheel({
     if (!haptics || shakingRef.current) return;
     if (now - lastTick.current < TICK_MIN_MS) return;
     lastTick.current = now;
-    Haptics.selectionAsync().catch(() => {});
+    selection();
   }, [haptics]);
   // Una vibración suave cada vez que un sector pasa bajo la flecha.
   useAnimatedReaction(

@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -7,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Die } from '@/components/die';
 import { Palette } from '@/constants/dice-theme';
+import { selection } from '@/lib/haptics';
 import { kindsForSides, rollKind } from '@/lib/dice-kinds';
 import { useStrings } from '@/i18n';
 import {
@@ -63,7 +63,7 @@ function Stepper({ label, value, disabled = false, canMinus, canPlus, onStep }: 
     stop();
     const id = hold.current;
     onStep(delta);
-    Haptics.selectionAsync().catch(() => {});
+    selection();
     const repeat = () => {
       const can = delta < 0 ? allowed.current.minus : allowed.current.plus;
       if (hold.current !== id || !can) return; // soltado, otra pulsación o tope alcanzado
@@ -130,12 +130,12 @@ export default function RpgScreen() {
     if (sides === spec.sides) return;
     setSpec((s) => clampSpec({ ...s, sides }));
     previewRoll(sides);
-    Haptics.selectionAsync().catch(() => {});
+    selection();
   }
 
   function chooseAdvantage(advantage: Advantage) {
     setSpec((s) => clampSpec({ ...s, advantage }));
-    Haptics.selectionAsync().catch(() => {});
+    selection();
   }
 
   const stepCount = useCallback(

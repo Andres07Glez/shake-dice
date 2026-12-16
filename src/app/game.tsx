@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -10,8 +9,11 @@ import { GamePanel } from '@/components/game-panels';
 import { HoldDice } from '@/components/hold-dice';
 import { Palette } from '@/constants/dice-theme';
 import { useDiceSound } from '@/hooks/use-dice-sound';
+import { useScreenAwake } from '@/hooks/use-screen-awake';
+import { useSettings } from '@/hooks/use-settings';
 import { SHAKE_COOLDOWN_MS, useShake } from '@/hooks/use-shake';
 import { useStrings } from '@/i18n';
+import { notify, selection, thump } from '@/lib/haptics';
 import { rollDie } from '@/lib/dice3d';
 import {
   farkleKeepable,
@@ -67,6 +69,8 @@ function GameTable({ game }: { game: Game }) {
   const counter = useRef(0);
 
   const { play: playSound, playLoop: playSoundLoop, endLoop: endSoundLoop, muted, toggleMuted } = useDiceSound();
+  const { settings } = useSettings();
+  useScreenAwake(settings?.keepAwake === true);
 
   const setHeld = (next: boolean[]) => {
     heldRef.current = next;
@@ -153,25 +157,25 @@ function GameTable({ game }: { game: Game }) {
     const result = pending.current;
     const t = turnRef.current;
     const patch: Partial<GameTurn> = { shown: true, rolls: t.rolls + 1 };
-    let feedback = Haptics.NotificationFeedbackType.Success;
+    let feedback: 'success' | 'warning' | 'error' = 'success';
 
     if (game.id === 'monopoly') {
       patch.streak = isDouble(result) ? t.streak + 1 : 0;
-      if (patch.streak >= JAIL_DOUBLES) feedback = Haptics.NotificationFeedbackType.Warning;
+      if (patch.streak >= JAIL_DOUBLES) feedback = 'warning';
     }
     if (game.id === 'farkle' && isFarkle(result.filter((_, i) => !lockedRef.current[i]))) {
       patch.farkle = true;
-      feedback = Haptics.NotificationFeedbackType.Error;
+      feedback = 'error';
     }
 
     patchTurn(patch);
     changePhase('idle');
-    Haptics.notificationAsync(feedback).catch(() => {});
+    notify(feedback);
   }
 
   function roll() {
     if (phaseRef.current !== 'idle' || !prepare()) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    thump('light');
     land(false);
   }
 
@@ -181,7 +185,7 @@ function GameTable({ game }: { game: Game }) {
     setLocked(none());
     turnRef.current = NEW_TURN;
     setTurnState(NEW_TURN);
-    Haptics.selectionAsync().catch(() => {});
+    selection();
   }
 
   /** Farkle: el jugador se queda con lo que lleva y acaba su turno. */
@@ -193,7 +197,7 @@ function GameTable({ game }: { game: Game }) {
     patchTurn({ stood: t.banked + farkleScore(picked) });
     setLocked(lockedRef.current.map((l, i) => l || heldRef.current[i]));
     setHeld(none());
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    notify('success');
   }
 
   function toggle(index: number) {
@@ -202,7 +206,7 @@ function GameTable({ game }: { game: Game }) {
     const next = heldRef.current.slice();
     next[index] = !next[index];
     setHeld(next);
-    Haptics.selectionAsync().catch(() => {});
+    selection();
   }
 
   // Agitar el teléfono: los dados sueltos vuelan mientras dure la agitación y caen al dejar de agitar.

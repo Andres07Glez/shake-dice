@@ -32,6 +32,26 @@ export const es = {
     pickOption: 'Elige una opción',
     decideLabel: 'Dados de decisión',
     decideTitle: 'Decidir',
+    settingsLabel: 'Ajustes',
+  },
+
+  settings: {
+    back: '‹  Volver',
+    backLabel: 'Volver al inicio',
+    kicker: 'AJUSTES',
+    title: 'A tu manera',
+    soundTitle: 'Sonido',
+    soundHelp: 'Los dados y la ruleta suenan al lanzar. También puedes silenciarlo con el 🔊 de cada pantalla.',
+    volumeTitle: 'Volumen',
+    volumeLevels: { low: 'Bajo', medium: 'Medio', high: 'Alto' },
+    hapticsTitle: 'Vibración',
+    hapticsHelp: 'El teléfono vibra al lanzar, al aterrizar los dados y al pasar cada sector de la ruleta.',
+    keepAwakeTitle: 'Pantalla encendida',
+    keepAwakeHelp: 'No se apaga sola mientras tiras los dados, juegas o decides.',
+    historyTitle: 'Mostrar historial',
+    historyHelp: 'Enseña las últimas tiradas bajo los dados. Si lo apagas, tampoco se guardan.',
+    clearHistory: 'Borrar historial',
+    historyCleared: 'Historial borrado',
   },
 
   decide: {
