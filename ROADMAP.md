@@ -92,6 +92,19 @@ el teléfono (diciembre de 2026).
   Nombres en inglés (genéricos por las marcas): Colonists, Real Estate, Yacht y Farkle. **Pendiente:** el
   nombre de la app en el launcher sigue siendo "Dados" en ambos idiomas (falta la clave `locales` de
   `app.json`), y la ficha de Play Store habrá que escribirla en los dos idiomas.
+- ✅ **Teclado de la ruleta** (`src/app/decide.tsx`; hecho y probado en el teléfono): al editar las opciones había
+  un hueco enorme entre el campo y el teclado. Causa: en Android a borde de pantalla `useSafeAreaInsets().bottom`
+  **ya incluye el teclado** (pasó de 47 a 302 dp con un teclado de 255), así que el botón Lanzar se rellenaba con
+  ese valor y `KeyboardAvoidingView` sumaba el teclado otra vez. Se quitó `KeyboardAvoidingView`: el relleno de
+  abajo es lo que el teclado tapa (`overlap`: `insets.bottom` si ya lo incluye, o la altura del teclado más la
+  barra si no; en iOS, la altura del teclado), menos lo que la ventana se encoja sola, y con el teclado abierto
+  el botón deja 12 dp debajo. Además, tocar cualquier hueco de la pantalla cierra el teclado (`Pressable` que
+  envuelve el contenido, con `keyboardShouldPersistTaps="handled"`) y **Lanzar** también lo cierra.
+- ✅ **Aleatoriedad revisada** (diciembre de 2026): `rollTarget`, `rollDie` y `rollKind` salen de un único
+  `Math.floor(Math.random() * n)`. Con un millón de tiradas por caso (ruleta de 2 a 20 opciones, moneda, sí/no
+  y d6) las frecuencias cuadran y el chi-cuadrado queda por debajo del límite. Es normal ver rachas con pocas
+  opciones: con 3, en 10 tiradas hay un 53 % de probabilidad de ver 3 iguales seguidas. `Math.random()` no es
+  criptográfico; basta para esta app.
 - ~~Subir el historial de tiradas~~ (hecho: ahora guarda 12).
 - Si algún día hay juego competitivo entre jugadores, revisar `Math.random()` en
   `src/lib/dice3d.ts`.
