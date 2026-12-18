@@ -3,7 +3,8 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Keyboard,
-  KeyboardAvoidingView,
+  type LayoutChangeEvent,
+  Platform,
   Pressable,
   ScrollView,
   type ScrollViewInstance,
@@ -77,6 +78,11 @@ export default function DecideScreen() {
   const rowYs = useRef<number[]>([]);
   const focused = useRef(-1);
   const [newRow, setNewRow] = useState(-1);
+  // Altura del teclado y de la pantalla. La ventana de Android a veces se encoge sola al salir el teclado y a
+  // veces no, así que el relleno de abajo es solo lo que el teclado todavía tapa (ver `keyboardPadding`).
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [heights, setHeights] = useState({ base: 0, now: 0 });
+  const keyboardOpen = useRef(false);
 
   const phaseRef = useRef<Phase>('idle');
   const ignoreShakeUntil = useRef(0);
@@ -151,6 +157,7 @@ export default function DecideScreen() {
 
   function roll() {
     if (phaseRef.current !== 'idle' || !canRoll) return;
+    Keyboard.dismiss();
     thump('light');
     land(false);
   }
@@ -190,11 +197,43 @@ export default function DecideScreen() {
     if (row === undefined) scrollRef.current?.scrollToEnd({ animated: true });
     else scrollRef.current?.scrollTo({ y: Math.max(0, editorY.current + row - 90), animated: true });
   }
-  // Al abrirse el teclado se acaba de encoger la zona visible: ahí sí se puede colocar el campo.
   useEffect(() => {
-    const sub = Keyboard.addListener('keyboardDidShow', revealFocused);
-    return () => sub.remove();
-  });
+    const show = Keyboard.addListener('keyboardDidShow', (e) => {
+      keyboardOpen.current = true;
+      setKeyboardHeight(e.endCoordinates.height);
+    });
+    const hide = Keyboard.addListener('keyboardDidHide', () => {
+      keyboardOpen.current = false;
+      setKeyboardHeight(0);
+    });
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
+  // Lo que el teclado tapa del borde inferior. En Android a borde de pantalla, `insets.bottom` ya incluye el teclado
+  // (su altura más la barra de navegación): se usa tal cual; si aún no lo incluye, se suma la barra. En iOS el
+  // teclado ya cuenta su zona segura. Si la ventana se encoge sola, se resta lo que ya se encogió.
+  const overlap =
+    keyboardHeight === 0
+      ? 0
+      : Platform.OS !== 'android'
+        ? keyboardHeight
+        : insets.bottom >= keyboardHeight
+          ? insets.bottom
+          : keyboardHeight + insets.bottom;
+  const keyboardPadding = Math.max(0, overlap - Math.max(0, heights.base - heights.now));
+
+  // Con el teclado cerrado se anota la altura completa; abierto, solo la actual.
+  const onRootLayout = (e: LayoutChangeEvent) => {
+    const height = e.nativeEvent.layout.height;
+    setHeights((prev) => ({ base: keyboardOpen.current ? prev.base : height, now: height }));
+  };
+  // Al cambiar la zona visible con el teclado abierto (sale el teclado o se encoge la ventana) se coloca el campo.
+  const onScrollLayout = () => {
+    if (keyboardOpen.current) setTimeout(revealFocused, 60);
+  };
 
   const setFace = (index: number, text: string) =>
     setCustom((faces) => faces.map((f, i) => (i === index ? text : f)));
@@ -212,168 +251,170 @@ export default function DecideScreen() {
 
   return (
     <LinearGradient colors={[Palette.bgTop, Palette.bgMid, Palette.bgBottom]} style={styles.screen}>
-      {/* Con la pantalla de borde a borde de Android la ventana no se encoge sola: hace falta el relleno en ambas. */}
-      <KeyboardAvoidingView style={styles.flex} behavior="padding">
+      <View style={[styles.flex, { paddingBottom: keyboardPadding }]} onLayout={onRootLayout}>
         <ScrollView
           ref={scrollRef}
           style={styles.flex}
+          onLayout={onScrollLayout}
           contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
-          <View style={styles.topBar}>
-            <Pressable
-              onPress={() => router.back()}
-              hitSlop={12}
-              accessibilityRole="button"
-              accessibilityLabel={t.decide.backLabel}
-              style={styles.backButton}>
-              <Text style={styles.backText}>{t.classicDice}</Text>
-            </Pressable>
-            <Pressable
-              onPress={toggleMuted}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel={muted ? t.muteOff : t.muteOn}
-              style={styles.soundButton}>
-              <Text style={styles.soundIcon}>{muted ? '🔇' : '🔊'}</Text>
-            </Pressable>
-          </View>
+          <Pressable onPress={Keyboard.dismiss} accessible={false} style={styles.tapArea}>
+            <View style={styles.topBar}>
+              <Pressable
+                onPress={() => router.back()}
+                hitSlop={12}
+                accessibilityRole="button"
+                accessibilityLabel={t.decide.backLabel}
+                style={styles.backButton}>
+                <Text style={styles.backText}>{t.classicDice}</Text>
+              </Pressable>
+              <Pressable
+                onPress={toggleMuted}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel={muted ? t.muteOff : t.muteOn}
+                style={styles.soundButton}>
+                <Text style={styles.soundIcon}>{muted ? '🔇' : '🔊'}</Text>
+              </Pressable>
+            </View>
 
-          <View style={styles.header}>
-            <Text style={styles.kicker}>{t.decide.kicker}</Text>
-            <Text style={styles.title}>{t.decide.title}</Text>
-          </View>
+            <View style={styles.header}>
+              <Text style={styles.kicker}>{t.decide.kicker}</Text>
+              <Text style={styles.title}>{t.decide.title}</Text>
+            </View>
 
-          <View style={[styles.stage, { height: isWheel ? STAGE_WHEEL : STAGE_DIE }]}>
-            <View style={styles.felt} />
-            {kind ? (
-              <Die
-                key={dieKey}
-                kind={kind}
-                flat={false}
-                size={DIE_SIZE}
-                value={active?.target ?? 0}
-                rollKey={active?.n ?? 0}
-                shaking={phase === 'shaking'}
-                onLanded={handleLanded}
-              />
-            ) : (
-              <Wheel
-                key={dieKey}
-                labels={labels}
-                colors={colors}
-                radius={wheelRadius}
-                target={active?.target ?? 0}
-                rollKey={active?.n ?? 0}
-                shaking={phase === 'shaking'}
-                onLanded={handleLanded}
-                onTick={playTick}
-              />
-            )}
-          </View>
-
-          <View style={styles.result} accessibilityLiveRegion="polite">
-            {result !== null ? (
-              <Animated.Text
-                key={active?.n}
-                entering={ZoomIn.springify().damping(12)}
-                style={styles.resultText}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                accessibilityLabel={t.decide.resultLabel(result)}>
-                {result}
-              </Animated.Text>
-            ) : (
-              <Text style={styles.placeholder}>
-                {rolling ? '…' : canRoll ? t.tapToRoll : t.decide.needTwo}
-              </Text>
-            )}
-          </View>
-
-          {showHistory && recent.length > 0 && (
-            <Animated.View entering={FadeIn} style={styles.history}>
-              <Text style={styles.sectionLabel}>{t.rollScreen.recent}</Text>
-              <View style={styles.chips}>
-                {recent.map((label, i) => (
-                  <View key={`${i}-${label}`} style={[styles.chip, i === 0 && styles.chipFirst]}>
-                    <Text style={styles.chipText}>{label}</Text>
-                  </View>
-                ))}
-              </View>
-            </Animated.View>
-          )}
-
-          <View style={styles.segments} accessibilityRole="radiogroup">
-            {DECIDE_MODES.map((option) => {
-              const on = mode === option;
-              return (
-                <Pressable
-                  key={option}
-                  onPress={() => chooseMode(option)}
-                  disabled={rolling}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: on, disabled: rolling }}
-                  style={[styles.segment, on && styles.segmentOn, rolling && !on && { opacity: 0.5 }]}>
-                  <Text style={[styles.segmentText, on && styles.segmentTextOn]} numberOfLines={1}>
-                    {t.decide.modes[option]}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          {mode === 'custom' && (
-            <View style={styles.editor} onLayout={(e) => (editorY.current = e.nativeEvent.layout.y)}>
-              <Text style={styles.sectionLabel}>{t.decide.facesSection}</Text>
-              {custom.map((face, i) => (
-                <View key={i} style={styles.faceRow} onLayout={(e) => (rowYs.current[i] = e.nativeEvent.layout.y)}>
-                  <TextInput
-                    value={face}
-                    onChangeText={(text) => setFace(i, text)}
-                    autoFocus={newRow === i}
-                    onFocus={() => {
-                      focused.current = i;
-                      setEditing(true);
-                      // Si el teclado ya está abierto (se salta de un campo a otro) no vuelve a avisar.
-                      if (Keyboard.isVisible()) setTimeout(revealFocused, 60);
-                    }}
-                    onBlur={() => setEditing(false)}
-                    editable={!rolling}
-                    maxLength={MAX_FACE_LENGTH}
-                    placeholder={t.decide.faceLabel(i + 1)}
-                    placeholderTextColor={Palette.textMuted}
-                    returnKeyType="done"
-                    autoCorrect={false}
-                    accessibilityLabel={t.decide.faceLabel(i + 1)}
-                    style={styles.input}
-                  />
-                  <Pressable
-                    onPress={() => removeFace(i)}
-                    disabled={rolling || custom.length <= MIN_FACES}
-                    hitSlop={6}
-                    accessibilityRole="button"
-                    accessibilityLabel={t.decide.removeFace(i + 1)}
-                    accessibilityState={{ disabled: rolling || custom.length <= MIN_FACES }}
-                    style={[styles.removeButton, (rolling || custom.length <= MIN_FACES) && { opacity: 0.35 }]}>
-                    <Text style={styles.removeText}>✕</Text>
-                  </Pressable>
-                </View>
-              ))}
-              {custom.length < MAX_FACES && (
-                <Pressable
-                  onPress={addFace}
-                  disabled={rolling}
-                  accessibilityRole="button"
-                  accessibilityLabel={t.decide.addFace}
-                  style={[styles.addButton, rolling && { opacity: 0.5 }]}>
-                  <Text style={styles.addText}>{`+  ${t.decide.addFace}`}</Text>
-                </Pressable>
+            <View style={[styles.stage, { height: isWheel ? STAGE_WHEEL : STAGE_DIE }]}>
+              <View style={styles.felt} />
+              {kind ? (
+                <Die
+                  key={dieKey}
+                  kind={kind}
+                  flat={false}
+                  size={DIE_SIZE}
+                  value={active?.target ?? 0}
+                  rollKey={active?.n ?? 0}
+                  shaking={phase === 'shaking'}
+                  onLanded={handleLanded}
+                />
+              ) : (
+                <Wheel
+                  key={dieKey}
+                  labels={labels}
+                  colors={colors}
+                  radius={wheelRadius}
+                  target={active?.target ?? 0}
+                  rollKey={active?.n ?? 0}
+                  shaking={phase === 'shaking'}
+                  onLanded={handleLanded}
+                  onTick={playTick}
+                />
               )}
             </View>
-          )}
+
+            <View style={styles.result} accessibilityLiveRegion="polite">
+              {result !== null ? (
+                <Animated.Text
+                  key={active?.n}
+                  entering={ZoomIn.springify().damping(12)}
+                  style={styles.resultText}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  accessibilityLabel={t.decide.resultLabel(result)}>
+                  {result}
+                </Animated.Text>
+              ) : (
+                <Text style={styles.placeholder}>
+                  {rolling ? '…' : canRoll ? t.tapToRoll : t.decide.needTwo}
+                </Text>
+              )}
+            </View>
+
+            {showHistory && recent.length > 0 && (
+              <Animated.View entering={FadeIn} style={styles.history}>
+                <Text style={styles.sectionLabel}>{t.rollScreen.recent}</Text>
+                <View style={styles.chips}>
+                  {recent.map((label, i) => (
+                    <View key={`${i}-${label}`} style={[styles.chip, i === 0 && styles.chipFirst]}>
+                      <Text style={styles.chipText}>{label}</Text>
+                    </View>
+                  ))}
+                </View>
+              </Animated.View>
+            )}
+
+            <View style={styles.segments} accessibilityRole="radiogroup">
+              {DECIDE_MODES.map((option) => {
+                const on = mode === option;
+                return (
+                  <Pressable
+                    key={option}
+                    onPress={() => chooseMode(option)}
+                    disabled={rolling}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: on, disabled: rolling }}
+                    style={[styles.segment, on && styles.segmentOn, rolling && !on && { opacity: 0.5 }]}>
+                    <Text style={[styles.segmentText, on && styles.segmentTextOn]} numberOfLines={1}>
+                      {t.decide.modes[option]}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {mode === 'custom' && (
+              <View style={styles.editor} onLayout={(e) => (editorY.current = e.nativeEvent.layout.y)}>
+                <Text style={styles.sectionLabel}>{t.decide.facesSection}</Text>
+                {custom.map((face, i) => (
+                  <View key={i} style={styles.faceRow} onLayout={(e) => (rowYs.current[i] = e.nativeEvent.layout.y)}>
+                    <TextInput
+                      value={face}
+                      onChangeText={(text) => setFace(i, text)}
+                      autoFocus={newRow === i}
+                      onFocus={() => {
+                        focused.current = i;
+                        setEditing(true);
+                        // Si el teclado ya está abierto (se salta de un campo a otro) no vuelve a avisar.
+                        if (Keyboard.isVisible()) setTimeout(revealFocused, 60);
+                      }}
+                      onBlur={() => setEditing(false)}
+                      editable={!rolling}
+                      maxLength={MAX_FACE_LENGTH}
+                      placeholder={t.decide.faceLabel(i + 1)}
+                      placeholderTextColor={Palette.textMuted}
+                      returnKeyType="done"
+                      autoCorrect={false}
+                      accessibilityLabel={t.decide.faceLabel(i + 1)}
+                      style={styles.input}
+                    />
+                    <Pressable
+                      onPress={() => removeFace(i)}
+                      disabled={rolling || custom.length <= MIN_FACES}
+                      hitSlop={6}
+                      accessibilityRole="button"
+                      accessibilityLabel={t.decide.removeFace(i + 1)}
+                      accessibilityState={{ disabled: rolling || custom.length <= MIN_FACES }}
+                      style={[styles.removeButton, (rolling || custom.length <= MIN_FACES) && { opacity: 0.35 }]}>
+                      <Text style={styles.removeText}>✕</Text>
+                    </Pressable>
+                  </View>
+                ))}
+                {custom.length < MAX_FACES && (
+                  <Pressable
+                    onPress={addFace}
+                    disabled={rolling}
+                    accessibilityRole="button"
+                    accessibilityLabel={t.decide.addFace}
+                    style={[styles.addButton, rolling && { opacity: 0.5 }]}>
+                    <Text style={styles.addText}>{`+  ${t.decide.addFace}`}</Text>
+                  </Pressable>
+                )}
+              </View>
+            )}
+          </Pressable>
         </ScrollView>
 
-        <View style={[styles.footer, { paddingBottom: insets.bottom + 20 }]}>
+        <View style={[styles.footer, { paddingBottom: keyboardHeight > 0 ? 12 : insets.bottom + 20 }]}>
           <Pressable
             onPress={roll}
             disabled={rolling || !canRoll}
@@ -390,7 +431,7 @@ export default function DecideScreen() {
             </Text>
           </Pressable>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </LinearGradient>
   );
 }
@@ -398,7 +439,9 @@ export default function DecideScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   flex: { flex: 1 },
-  content: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: 16, gap: 16 },
+  content: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: 16 },
+  // Un toque en cualquier hueco de la pantalla cierra el teclado; lo que se pulsa (campos, botones) sigue funcionando.
+  tapArea: { flexGrow: 1, gap: 16 },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   backButton: { paddingVertical: 8 },
   backText: { color: Palette.text, fontSize: 16, fontWeight: '600' },
