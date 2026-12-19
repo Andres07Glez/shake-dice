@@ -5,9 +5,11 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Palette } from '@/constants/dice-theme';
+import { usePlayers } from '@/hooks/use-players';
 import { useStrings } from '@/i18n';
 import { selection } from '@/lib/haptics';
 import { Game, GAMES } from '@/lib/games';
+import { MIN_MATCH_PLAYERS, resolveNames } from '@/lib/match';
 
 function GameCard({ game, index }: { game: Game; index: number }) {
   const t = useStrings();
@@ -40,6 +42,33 @@ function GameCard({ game, index }: { game: Game; index: number }) {
   );
 }
 
+/** Quién juega, a un toque de cambiarlo: con 2 o más los juegos llevan turnos y marcador. */
+function PlayersCard() {
+  const t = useStrings();
+  const { names } = usePlayers();
+  const resolved = names ? resolveNames(names, t.players.defaultName) : null;
+  const summary = !resolved ? '' : resolved.length < MIN_MATCH_PLAYERS ? t.gamesScreen.playersSolo : resolved.join(', ');
+  return (
+    <Pressable
+      onPress={() => {
+        selection();
+        router.push('/players');
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={t.gamesScreen.playersLabel(summary)}
+      style={({ pressed }) => [styles.playersCard, pressed && { transform: [{ scale: 0.98 }], opacity: 0.9 }]}>
+      <Text style={styles.playersEmoji}>👥</Text>
+      <View style={styles.cardText}>
+        <Text style={styles.playersTitle}>{t.gamesScreen.playersTitle}</Text>
+        <Text style={styles.cardHelp} numberOfLines={2}>
+          {summary}
+        </Text>
+      </View>
+      <Text style={[styles.chevron, { color: Palette.gold }]}>›</Text>
+    </Pressable>
+  );
+}
+
 export default function GamesScreen() {
   const t = useStrings();
   const insets = useSafeAreaInsets();
@@ -63,6 +92,8 @@ export default function GamesScreen() {
           <Text style={styles.subtitle}>{t.gamesScreen.subtitle}</Text>
         </View>
 
+        <PlayersCard />
+
         <View style={styles.list}>
           {GAMES.map((game, i) => (
             <GameCard key={game.id} game={game} index={i} />
@@ -83,6 +114,19 @@ const styles = StyleSheet.create({
   title: { color: Palette.text, fontSize: 34, fontWeight: '800', lineHeight: 40 },
   subtitle: { color: Palette.textMuted, fontSize: 14, lineHeight: 20 },
   list: { gap: 12 },
+  playersCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 22,
+    backgroundColor: Palette.card,
+    borderWidth: 1.5,
+    borderColor: Palette.cardBorder,
+  },
+  playersEmoji: { fontSize: 26 },
+  playersTitle: { color: Palette.text, fontSize: 18, fontWeight: '800' },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
