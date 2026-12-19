@@ -1,20 +1,25 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { INITIAL_INDEX } from '@/components/dice-layout';
 import { GamePanel } from '@/components/game-panels';
 import { HoldDice } from '@/components/hold-dice';
+import { PlayerStrip } from '@/components/player-strip';
+import { ScoreSheet } from '@/components/score-sheet';
 import { Palette } from '@/constants/dice-theme';
 import { useDiceSound } from '@/hooks/use-dice-sound';
+import { MatchControl, useMatch } from '@/hooks/use-match';
+import { usePlayers } from '@/hooks/use-players';
 import { useScreenAwake } from '@/hooks/use-screen-awake';
 import { useSettings } from '@/hooks/use-settings';
 import { SHAKE_COOLDOWN_MS, useShake } from '@/hooks/use-shake';
 import { useStrings } from '@/i18n';
 import { notify, selection, thump } from '@/lib/haptics';
 import { rollDie } from '@/lib/dice3d';
+import { endFarkleTurn, isFinished, passTurn, resolveNames, scoreYahtzee, YahtzeeCategory } from '@/lib/match';
 import {
   farkleKeepable,
   farkleScore,
@@ -33,14 +38,24 @@ type Phase = 'idle' | 'shaking' | 'landing';
 
 export default function GameScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  // `key` reinicia la mesa si se cambia de juego sin salir de la pantalla.
+  const t = useStrings();
   const game = gameById(id) ?? GAMES[0];
-  return <GameTable key={game.id} game={game} />;
+  const { names } = usePlayers();
+  const players = names ? resolveNames(names, t.players.defaultName) : null;
+  const control = useMatch(game.id, players ?? []);
+
+  // Hasta saber quién juega y cómo va la partida no se enseña la mesa: evita un parpadeo sin franja de jugadores.
+  if (!players || !control.ready) {
+    return <LinearGradient colors={[Palette.bgTop, Palette.bgMid, Palette.bgBottom]} style={styles.screen} />;
+  }
+  // `key` reinicia la mesa si se cambia de juego sin salir de la pantalla.
+  return <GameTable key={game.id} game={game} control={control} />;
 }
 
-function GameTable({ game }: { game: Game }) {
+function GameTable({ game, control }: { game: Game; control: MatchControl }) {
   const t = useStrings();
   const insets = useSafeAreaInsets();
+  const { match, apply, latest, restart } = control;
   const count = game.dice;
   const none = () => Array<boolean>(count).fill(false);
   const hold = game.id === 'yahtzee' || game.id === 'farkle';
@@ -56,7 +71,13 @@ function GameTable({ game }: { game: Game }) {
   const [turn, setTurnState] = useState<GameTurn>(NEW_TURN);
   const [phase, setPhase] = useState<Phase>('idle');
   const [rollKey, setRollKey] = useState(0);
+  // Quién está jugando el turno que se ve. En Farkle la partida ya pasó al siguiente al apuntar los puntos,
+  // pero la mesa sigue enseñando el resultado de quien acaba de jugar hasta que se toca "Turno de …".
+  const [actor, setActor] = useState(() => match?.current ?? 0);
+  // Marcador abierto: para mirarlo ('view') o para apuntar una jugada de Generala ('pick').
+  const [sheet, setSheetState] = useState<'view' | 'pick' | null>(null);
 
+  const sheetRef = useRef<'view' | 'pick' | null>(null);
   const valuesRef = useRef(values);
   const heldRef = useRef(held);
   const lockedRef = useRef(locked);
@@ -88,6 +109,23 @@ function GameTable({ game }: { game: Game }) {
     phaseRef.current = next;
     setPhase(next);
   };
+  const setSheet = (next: 'view' | 'pick' | null) => {
+    sheetRef.current = next;
+    setSheetState(next);
+  };
+
+  // La partida acabó (última ronda de Farkle o hoja de Generala llena): solo queda empezar otra.
+  const matchOver = match !== null && isFinished(match);
+
+  // Al acabar una partida se enseña el marcador, con un respiro para ver antes la última tirada.
+  useEffect(() => {
+    if (!matchOver) return;
+    const timer = setTimeout(() => {
+      sheetRef.current = 'view';
+      setSheetState('view');
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [matchOver]);
 
   const turnOver =
     (game.id === 'yahtzee' && turn.rolls >= YAHTZEE_ROLLS) ||
@@ -98,6 +136,8 @@ function GameTable({ game }: { game: Game }) {
    * turno y, desde la segunda tirada, hay retenidos dados que puntúan.
    */
   function canRoll(): boolean {
+    const m = latest();
+    if (m && isFinished(m)) return false;
     const t = turnRef.current;
     if (game.id === 'yahtzee') return t.rolls < YAHTZEE_ROLLS && !(t.rolls > 0 && heldRef.current.every(Boolean));
     if (game.id === 'farkle') {
@@ -166,6 +206,7 @@ function GameTable({ game }: { game: Game }) {
     if (game.id === 'farkle' && isFarkle(result.filter((_, i) => !lockedRef.current[i]))) {
       patch.farkle = true;
       feedback = 'error';
+      apply((m) => endFarkleTurn(m, 0));
     }
 
     patchTurn(patch);
@@ -185,7 +226,36 @@ function GameTable({ game }: { game: Game }) {
     setLocked(none());
     turnRef.current = NEW_TURN;
     setTurnState(NEW_TURN);
+    const next = latest();
+    if (next) setActor(next.current);
     selection();
+  }
+
+  /** Bienes raíces y Colonos: acaba el turno de quien jugó y le toca al siguiente. */
+  function pass() {
+    if (phaseRef.current !== 'idle') return;
+    apply(passTurn);
+    newTurn();
+  }
+
+  /** Generala: apunta la jugada elegida en el marcador y le toca al siguiente. */
+  function score(category: YahtzeeCategory, points: number) {
+    if (phaseRef.current !== 'idle') return;
+    const next = apply((m) => scoreYahtzee(m, category, points));
+    setSheet(next && isFinished(next) ? 'view' : null);
+    newTurn();
+  }
+
+  function restartMatch() {
+    if (phaseRef.current !== 'idle') return;
+    restart();
+    setSheet(null);
+    newTurn();
+  }
+
+  /** Abre el marcador si los dados no están en el aire (al tocar la franja de jugadores). */
+  function openScoreboard() {
+    if (phaseRef.current === 'idle') setSheet('view');
   }
 
   /** Farkle: el jugador se queda con lo que lleva y acaba su turno. */
@@ -194,7 +264,9 @@ function GameTable({ game }: { game: Game }) {
     if (phaseRef.current !== 'idle' || t.farkle || t.stood !== null) return;
     const picked = valuesRef.current.filter((_, i) => heldRef.current[i]);
     if (!farkleKeepable(picked)) return;
-    patchTurn({ stood: t.banked + farkleScore(picked) });
+    const points = t.banked + farkleScore(picked);
+    apply((m) => endFarkleTurn(m, points));
+    patchTurn({ stood: points });
     setLocked(lockedRef.current.map((l, i) => l || heldRef.current[i]));
     setHeld(none());
     notify('success');
@@ -211,7 +283,7 @@ function GameTable({ game }: { game: Game }) {
 
   // Agitar el teléfono: los dados sueltos vuelan mientras dure la agitación y caen al dejar de agitar.
   function startShake() {
-    if (phaseRef.current !== 'idle' || Date.now() < ignoreShakeUntil.current) return;
+    if (phaseRef.current !== 'idle' || sheetRef.current !== null || Date.now() < ignoreShakeUntil.current) return;
     if (!prepare()) return;
     changePhase('shaking');
     playSoundLoop();
@@ -230,11 +302,21 @@ function GameTable({ game }: { game: Game }) {
   // Texto y estado del botón principal, según el juego y el momento del turno.
   let label: string = t.roll;
   let enabled = true;
+  let primary = roll;
   if (rolling) {
     label = phase === 'shaking' ? t.shaking : t.rolling;
     enabled = false;
+  } else if (matchOver) {
+    label = t.match.restart;
+    primary = restartMatch;
   } else if (turnOver) {
-    label = t.table.newTurn;
+    if (match && game.id === 'yahtzee') {
+      label = t.match.scoreHand;
+      primary = () => setSheet('pick');
+    } else {
+      label = match ? t.match.turnOf(match.players[match.current]) : t.table.newTurn;
+      primary = newTurn;
+    }
   } else if (game.id === 'yahtzee' && turn.rolls > 0) {
     enabled = !allHeld;
     label = allHeld ? t.table.releaseDie : t.table.rerollLeft(left);
@@ -244,9 +326,32 @@ function GameTable({ game }: { game: Game }) {
     label = !keepable ? t.table.pickDice : free === 0 ? t.table.rerollAll(count) : t.table.rerollFree(free);
   }
 
-  // Botón secundario: terminar el turno antes de tiempo (Yahtzee) o plantarse (Farkle).
-  const showSecondary = !rolling && !turnOver && turn.shown && (game.id === 'yahtzee' || game.id === 'farkle');
-  const secondaryEnabled = game.id === 'farkle' ? keepable : true;
+  // Botón secundario: terminar el turno antes de tiempo (Generala), plantarse (Farkle) o, en los juegos de
+  // suma con varios jugadores, pasar el turno (en Bienes raíces no, mientras los dobles obliguen a tirar otra vez).
+  let showSecondary = false;
+  let secondaryLabel = '';
+  let secondaryEnabled = true;
+  let secondaryPress = newTurn;
+  if (!rolling && !matchOver && turn.shown) {
+    if (!turnOver && game.id === 'farkle') {
+      showSecondary = true;
+      secondaryLabel = t.table.stand;
+      secondaryEnabled = keepable;
+      secondaryPress = stand;
+    } else if (!turnOver && game.id === 'yahtzee') {
+      showSecondary = true;
+      secondaryLabel = t.table.finish;
+      secondaryPress = match ? () => setSheet('pick') : newTurn;
+    } else if (match && (game.id === 'catan' || game.id === 'monopoly')) {
+      // En Bienes raíces, con dobles hay que tirar otra vez (salvo el tercero, que manda a la cárcel).
+      const again = game.id === 'monopoly' && isDouble(values) && turn.streak < JAIL_DOUBLES;
+      if (!again) {
+        showSecondary = true;
+        secondaryLabel = t.match.passTo(match.players[(match.current + 1) % match.players.length]);
+        secondaryPress = pass;
+      }
+    }
+  }
 
   return (
     <LinearGradient
@@ -274,6 +379,8 @@ function GameTable({ game }: { game: Game }) {
         </View>
       </View>
 
+      {match && <PlayerStrip match={match} actor={actor} accent={game.accent} onPress={openScoreboard} />}
+
       <View style={styles.table}>
         <View style={styles.felt} />
         <HoldDice
@@ -290,13 +397,21 @@ function GameTable({ game }: { game: Game }) {
       </View>
 
       <View style={styles.panel} accessibilityLiveRegion="polite">
-        <GamePanel game={game} values={values} held={held} turn={turn} rolling={rolling} rollKey={rollKey} />
+        <GamePanel
+          game={game}
+          values={values}
+          held={held}
+          turn={turn}
+          rolling={rolling}
+          rollKey={rollKey}
+          tracked={match !== null}
+        />
       </View>
 
       <View style={styles.actions}>
         {showSecondary && (
           <Pressable
-            onPress={game.id === 'farkle' ? stand : newTurn}
+            onPress={secondaryPress}
             disabled={!secondaryEnabled}
             accessibilityRole="button"
             style={({ pressed }) => [
@@ -305,11 +420,13 @@ function GameTable({ game }: { game: Game }) {
               !secondaryEnabled && { opacity: 0.4 },
               pressed && { transform: [{ scale: 0.97 }] },
             ]}>
-            <Text style={styles.secondaryText}>{game.id === 'farkle' ? t.table.stand : t.table.finish}</Text>
+            <Text style={styles.secondaryText} numberOfLines={1} adjustsFontSizeToFit>
+              {secondaryLabel}
+            </Text>
           </Pressable>
         )}
         <Pressable
-          onPress={turnOver ? newTurn : roll}
+          onPress={primary}
           disabled={!enabled}
           accessibilityRole="button"
           accessibilityLabel={label}
@@ -318,9 +435,27 @@ function GameTable({ game }: { game: Game }) {
             colors={rolling ? ['#6b6240', '#524a2f'] : enabled ? [Palette.gold, Palette.goldDark] : ['#4b5a55', '#3a4642']}
             style={StyleSheet.absoluteFill}
           />
-          <Text style={[styles.ctaText, !enabled && !rolling && { color: Palette.textMuted }]}>{label}</Text>
+          <Text
+            style={[styles.ctaText, !enabled && !rolling && { color: Palette.textMuted }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit>
+            {label}
+          </Text>
         </Pressable>
       </View>
+
+      {match && (
+        <ScoreSheet
+          visible={sheet !== null}
+          match={match}
+          actor={actor}
+          accent={game.accent}
+          pickValues={sheet === 'pick' ? values : null}
+          onScore={score}
+          onRestart={restartMatch}
+          onClose={() => setSheet(null)}
+        />
+      )}
     </LinearGradient>
   );
 }

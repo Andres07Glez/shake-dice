@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { DecideMode, isDecideMode, MAX_FACE_LENGTH, MAX_FACES, MIN_FACES } from './decide';
+import type { GameId } from './games';
+import { clampName, MAX_PLAYERS, Match, parseMatch } from './match';
 import { Advantage, clampSpec, isAdvantage, isRpgSides, RollSpec } from './rpg';
 
 const MODE_KEY = 'dado:mode';
@@ -203,6 +205,57 @@ export async function loadSettings(): Promise<Settings> {
 export async function saveSettings(settings: Settings): Promise<void> {
   try {
     await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // ignorar
+  }
+}
+
+const PLAYERS_KEY = 'dado:players';
+
+/** Quién juega por defecto: una sola persona, sin partida (los juegos funcionan libres, como siempre). */
+export const DEFAULT_PLAYERS: string[] = [''];
+
+/**
+ * Nombres de los jugadores, en orden de turno. Uno vacío usa "Jugador n" (el texto sale del idioma al
+ * mostrarlo, por eso no se guarda). Su número es el de jugadores: de 1 a `MAX_PLAYERS`.
+ */
+export async function loadPlayers(): Promise<string[]> {
+  try {
+    const raw = await AsyncStorage.getItem(PLAYERS_KEY);
+    if (!raw) return DEFAULT_PLAYERS;
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length < 1) return DEFAULT_PLAYERS;
+    return parsed
+      .slice(0, MAX_PLAYERS)
+      .map((name) => (typeof name === 'string' ? clampName(name) : ''));
+  } catch {
+    return DEFAULT_PLAYERS;
+  }
+}
+
+export async function savePlayers(names: string[]): Promise<void> {
+  try {
+    await AsyncStorage.setItem(PLAYERS_KEY, JSON.stringify(names));
+  } catch {
+    // ignorar
+  }
+}
+
+const matchKey = (game: GameId) => `dado:match:${game}`;
+
+/** Partida a medias de un juego, si es de estos mismos jugadores (ver `parseMatch`). */
+export async function loadMatch(game: GameId, players: string[]): Promise<Match | null> {
+  try {
+    const raw = await AsyncStorage.getItem(matchKey(game));
+    return raw ? parseMatch(JSON.parse(raw), game, players) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveMatch(match: Match): Promise<void> {
+  try {
+    await AsyncStorage.setItem(matchKey(match.game), JSON.stringify(match));
   } catch {
     // ignorar
   }
