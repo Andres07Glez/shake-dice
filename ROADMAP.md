@@ -36,7 +36,7 @@ Ordenadas de mayor a menor impacto frente al esfuerzo.
    (falta CanvasKit y `matchFont` no funciona allí): la geometría se comprobó con scripts y una vista SVG
    calculada con las mismas constantes. En la pantalla de inicio los tres accesos (Juegos, Rol, Decidir) van
    en una fila de icono y título; se quitaron los subtítulos para no alargar una pantalla que no tiene scroll.
-5. ✅ **Modo multijugador local:** hecho (falta probarlo en el teléfono). En `/games` hay una tarjeta
+5. ✅ **Modo multijugador local:** hecho y probado en el teléfono. En `/games` hay una tarjeta
    **Jugadores** que abre `src/app/players.tsx`: de 1 a 6 jugadores con nombre (guardados en `dado:players`,
    `src/hooks/use-players.ts`; uno vacío es "Jugador n"). Con **1 jugador** los juegos funcionan libres, como
    siempre; con **2 o más** la mesa (`src/app/game.tsx`) lleva una partida: franja con ronda, turno y jugadores
@@ -53,8 +53,10 @@ Ordenadas de mayor a menor impacto frente al esfuerzo.
    - **Colonos y Bienes raíces:** sin puntos; solo turnos y rondas. **Pasar a …** aparece tras tirar (en Bienes
      raíces no mientras los dobles obliguen a tirar otra vez).
    Comprobado en la versión web con 3 jugadores (Generala y Farkle: turnos, hoja, guardado y retomar); los cubos
-   de Colonos y Bienes raíces no se dibujan en web, así que **falta probarlos en el teléfono**, junto con el
-   teclado de `/players`. Quedan fuera: marcador en los dados clásicos y de rol, y un historial de partidas.
+   de Colonos y Bienes raíces no se dibujan en web, así que se probaron en el teléfono, donde todo quedó bien.
+   En `/players` el teclado tapaba el campo que se editaba: se arregló con el mismo cálculo de la ruleta,
+   extraído a `src/hooks/use-keyboard-inset.ts` (`/decide` conserva su copia). Quedan fuera: marcador en los
+   dados clásicos y de rol, y un historial de partidas.
 6. **Personalización:** temas de colores (madera, neón, cristal), volumen y sonidos
    distintos. Buen lugar para monetizar con una compra única "Pro".
 7. **Estadísticas:** frecuencia de cada resultado, para quien quiere comprobar que sus
@@ -187,6 +189,5 @@ el teléfono (diciembre de 2026).
   no dibuja la sombra del número. Medido tras el cambio: d20 ~41 fps de promedio en 10 tiradas; el d12
   se da por bueno (~50 fps o más). Se deja así. Si en el futuro hiciera falta más: un solo `Canvas` para todos los dados (hoy es uno por
   dado) o fichas planas desde 3 dados d12/d20.
-- Siguiente paso sugerido: probar en el teléfono el multijugador (5); después, estadísticas (7) y temas (6)
-  y, con la versión casi definitiva, el APK de `preview` y la ficha de Play Store. Sin publicar hasta entonces y sin backend: todo
+- Siguiente paso sugerido: estadísticas (7) y temas (6) y, con la versión casi definitiva, el APK de `preview` y la ficha de Play Store. Sin publicar hasta entonces y sin backend: todo
   se guarda en el teléfono (`AsyncStorage`).
