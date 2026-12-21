@@ -28,6 +28,8 @@ type Props = {
   rolling: boolean;
   /** Cambia con cada tirada para repetir la animación de entrada. */
   rollKey: number;
+  /** Hay una partida con marcador: los puntos del turno ya se apuntan solos. */
+  tracked?: boolean;
 };
 
 /** Zona de resultado de cada juego, bajo la mesa. */
@@ -161,7 +163,7 @@ function YahtzeePanel({ game, values, held, turn, rolling, rollKey }: PanelProps
   );
 }
 
-function FarklePanel({ game, values, held, turn, rolling, rollKey }: PanelProps & { game: Game }) {
+function FarklePanel({ game, values, held, turn, rolling, rollKey, tracked }: PanelProps & { game: Game }) {
   const t = useStrings();
   const picked = values.filter((_, i) => held[i]);
   const keepable = farkleKeepable(picked);
@@ -186,7 +188,9 @@ function FarklePanel({ game, values, held, turn, rolling, rollKey }: PanelProps 
           <Text style={[styles.total, { color: over ? Palette.gold : Palette.text }]}>{points}</Text>
           <Text style={[styles.note, turn.hot && styles.noteGold, !keepable && picked.length > 0 && { color: DANGER }]}>
             {turn.stood !== null
-              ? t.panels.standNote
+              ? tracked
+                ? t.panels.standTracked
+                : t.panels.standNote
               : turn.hot
                 ? t.panels.hotDice
                 : picked.length === 0
