@@ -1,8 +1,9 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { type ReactNode, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Palette } from '@/constants/dice-theme';
 import { Strings, useStrings } from '@/i18n';
 import { selection } from '@/lib/haptics';
@@ -57,6 +58,7 @@ function Body({ match, actor, accent, pickValues, onScore, onRestart, onClose }:
   const t = useStrings();
   const insets = useSafeAreaInsets();
   const [picked, setPicked] = useState<YahtzeeCategory | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const finished = isFinished(match);
   const picking = pickValues !== null && match.game === 'yahtzee' && !finished;
 
@@ -71,15 +73,10 @@ function Body({ match, actor, accent, pickValues, onScore, onRestart, onClose }:
     subtitle = t.match.farkleGoal(FARKLE_TARGET);
   }
 
+  // Con la partida acabada no hay nada que perder; a medias se pide confirmación.
   function restart() {
-    if (finished) {
-      onRestart();
-      return;
-    }
-    Alert.alert(t.match.restartTitle, t.match.restartBody, [
-      { text: t.match.cancel, style: 'cancel' },
-      { text: t.match.restartConfirm, style: 'destructive', onPress: onRestart },
-    ]);
+    if (finished) onRestart();
+    else setConfirming(true);
   }
 
   const pickedPoints = picked && pickValues ? categoryScore(picked, pickValues) : 0;
@@ -153,6 +150,20 @@ function Body({ match, actor, accent, pickValues, onScore, onRestart, onClose }:
           )}
         </View>
       </View>
+
+      <ConfirmDialog
+        visible={confirming}
+        icon="🔄"
+        title={t.match.restartTitle}
+        body={t.match.restartBody}
+        cancelLabel={t.match.cancel}
+        confirmLabel={t.match.restartConfirm}
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => {
+          setConfirming(false);
+          onRestart();
+        }}
+      />
     </View>
   );
 }

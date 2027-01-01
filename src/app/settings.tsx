@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Palette } from '@/constants/dice-theme';
 import { useDiceSound } from '@/hooks/use-dice-sound';
 import { useSettings } from '@/hooks/use-settings';
@@ -84,6 +85,7 @@ export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const { settings, update } = useSettings();
   const [cleared, setCleared] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   // El silencio es el mismo que el botón 🔊 de cada pantalla (`dado:muted`): aquí se ve al revés, como "Sonido".
   const { play, muted, ready, toggleMuted } = useDiceSound();
   const soundOn = ready ? !muted : null;
@@ -118,6 +120,7 @@ export default function SettingsScreen() {
   }
 
   async function clear() {
+    setConfirming(false);
     notify('success');
     await clearHistory();
     setCleared(true);
@@ -188,7 +191,7 @@ export default function SettingsScreen() {
           <View style={styles.divider} />
 
           <Pressable
-            onPress={clear}
+            onPress={() => setConfirming(true)}
             disabled={cleared}
             accessibilityRole="button"
             style={({ pressed }) => [styles.clearButton, pressed && { opacity: 0.7 }]}>
@@ -198,6 +201,17 @@ export default function SettingsScreen() {
           </Pressable>
         </View>
       </ScrollView>
+
+      <ConfirmDialog
+        visible={confirming}
+        icon="🗑️"
+        title={t.settings.clearTitle}
+        body={t.settings.clearBody}
+        cancelLabel={t.settings.cancel}
+        confirmLabel={t.settings.clearConfirm}
+        onCancel={() => setConfirming(false)}
+        onConfirm={clear}
+      />
     </LinearGradient>
   );
 }

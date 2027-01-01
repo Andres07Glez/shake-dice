@@ -54,7 +54,7 @@ export const es = {
     rowLabel: (face: string, count: number, percent: number) => `${face}: ${count}, ${percent} %`,
     clear: 'Borrar estadísticas',
     clearTitle: '¿Borrar las estadísticas?',
-    clearBody: 'Se ponen a cero todos los contadores.',
+    clearBody: 'Se ponen a cero todos los contadores y no se puede deshacer.',
     cancel: 'Cancelar',
     clearConfirm: 'Borrar',
   },
@@ -76,6 +76,10 @@ export const es = {
     historyHelp: 'Enseña las últimas tiradas bajo los dados. Si lo apagas, tampoco se guardan.',
     clearHistory: 'Borrar historial',
     historyCleared: 'Historial borrado',
+    clearTitle: '¿Borrar el historial?',
+    clearBody: 'Se borran las últimas tiradas guardadas y no se puede deshacer. Las estadísticas no se tocan.',
+    cancel: 'Cancelar',
+    clearConfirm: 'Borrar',
   },
 
   decide: {

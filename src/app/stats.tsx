@@ -1,13 +1,14 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Palette } from '@/constants/dice-theme';
 import { resetStats, useStats } from '@/hooks/use-stats';
 import { Strings, useStrings } from '@/i18n';
-import { selection } from '@/lib/haptics';
+import { notify, selection } from '@/lib/haptics';
 import { STAT_IDS, StatId, totalOf, Verdict, verdictOf } from '@/lib/stats';
 
 /** Nombre del contador: los dados van como "d6"; la moneda y el sí/no, como en `/decide`. */
@@ -80,6 +81,7 @@ export default function StatsScreen() {
   const insets = useSafeAreaInsets();
   const stats = useStats();
   const [chosen, setChosen] = useState<StatId | null>(null);
+  const [confirming, setConfirming] = useState(false);
 
   const ids = stats ? STAT_IDS.filter((id) => stats[id] && totalOf(stats[id]) > 0) : [];
   // Sin elegir nada (o si se borró lo elegido) se enseña el contador con más resultados.
@@ -88,10 +90,9 @@ export default function StatsScreen() {
   const counts = selected ? stats?.[selected] : undefined;
 
   function clear() {
-    Alert.alert(t.stats.clearTitle, t.stats.clearBody, [
-      { text: t.stats.cancel, style: 'cancel' },
-      { text: t.stats.clearConfirm, style: 'destructive', onPress: resetStats },
-    ]);
+    setConfirming(false);
+    notify('success');
+    resetStats();
   }
 
   return (
@@ -151,12 +152,26 @@ export default function StatsScreen() {
               </Text>
             </View>
 
-            <Pressable onPress={clear} accessibilityRole="button" style={({ pressed }) => [styles.clearButton, pressed && { opacity: 0.7 }]}>
+            <Pressable
+              onPress={() => setConfirming(true)}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.clearButton, pressed && { opacity: 0.7 }]}>
               <Text style={styles.clearText}>{t.stats.clear}</Text>
             </Pressable>
           </>
         )}
       </ScrollView>
+
+      <ConfirmDialog
+        visible={confirming}
+        icon="🗑️"
+        title={t.stats.clearTitle}
+        body={t.stats.clearBody}
+        cancelLabel={t.stats.cancel}
+        confirmLabel={t.stats.clearConfirm}
+        onCancel={() => setConfirming(false)}
+        onConfirm={clear}
+      />
     </LinearGradient>
   );
 }

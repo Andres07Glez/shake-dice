@@ -50,7 +50,7 @@ export const en: Strings = {
     rowLabel: (face, count, percent) => `${face}: ${count}, ${percent}%`,
     clear: 'Clear statistics',
     clearTitle: 'Clear the statistics?',
-    clearBody: 'All counters go back to zero.',
+    clearBody: "All counters go back to zero and it can't be undone.",
     cancel: 'Cancel',
     clearConfirm: 'Clear',
   },
@@ -72,6 +72,10 @@ export const en: Strings = {
     historyHelp: 'Shows the latest rolls below the dice. If you turn it off, they are not saved either.',
     clearHistory: 'Clear history',
     historyCleared: 'History cleared',
+    clearTitle: 'Clear the history?',
+    clearBody: "The saved recent rolls are erased and it can't be undone. Statistics are not touched.",
+    cancel: 'Cancel',
+    clearConfirm: 'Clear',
   },
 
   decide: {
