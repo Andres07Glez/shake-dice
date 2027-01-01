@@ -4,6 +4,7 @@ import { DecideMode, isDecideMode, MAX_FACE_LENGTH, MAX_FACES, MIN_FACES } from 
 import type { GameId } from './games';
 import { clampName, MAX_PLAYERS, Match, parseMatch } from './match';
 import { Advantage, clampSpec, isAdvantage, isRpgSides, RollSpec } from './rpg';
+import { parseStats, Stats } from './stats';
 
 const MODE_KEY = 'dado:mode';
 const HISTORY_KEY = 'dado:history';
@@ -256,6 +257,26 @@ export async function loadMatch(game: GameId, players: string[]): Promise<Match 
 export async function saveMatch(match: Match): Promise<void> {
   try {
     await AsyncStorage.setItem(matchKey(match.game), JSON.stringify(match));
+  } catch {
+    // ignorar
+  }
+}
+
+const STATS_KEY = 'dado:stats';
+
+/** Cuántas veces ha salido cada resultado (ver `src/lib/stats.ts`). */
+export async function loadStats(): Promise<Stats> {
+  try {
+    const raw = await AsyncStorage.getItem(STATS_KEY);
+    return raw ? parseStats(JSON.parse(raw)) : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function saveStats(stats: Stats): Promise<void> {
+  try {
+    await AsyncStorage.setItem(STATS_KEY, JSON.stringify(stats));
   } catch {
     // ignorar
   }
