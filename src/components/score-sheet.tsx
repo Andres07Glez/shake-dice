@@ -4,7 +4,6 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, Vi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { Palette } from '@/constants/dice-theme';
 import { Strings, useStrings } from '@/i18n';
 import { selection } from '@/lib/haptics';
 import {
@@ -20,6 +19,7 @@ import {
   YahtzeeCategory,
   yahtzeeTotals,
 } from '@/lib/match';
+import { themed, usePalette } from '@/hooks/use-theme';
 
 type Props = {
   visible: boolean;
@@ -55,6 +55,8 @@ export function ScoreSheet({ visible, ...rest }: Props) {
 }
 
 function Body({ match, actor, accent, pickValues, onScore, onRestart, onClose }: Omit<Props, 'visible'>) {
+  const palette = usePalette();
+  const styles = useStyles();
   const t = useStrings();
   const insets = useSafeAreaInsets();
   const [picked, setPicked] = useState<YahtzeeCategory | null>(null);
@@ -86,7 +88,7 @@ function Body({ match, actor, accent, pickValues, onScore, onRestart, onClose }:
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t.match.close} />
       <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
         <View style={styles.grabber} />
-        <Text style={[styles.title, finished && { color: Palette.gold }]}>{title}</Text>
+        <Text style={[styles.title, finished && { color: palette.accent }]}>{title}</Text>
         {subtitle !== null && <Text style={styles.subtitle}>{subtitle}</Text>}
 
         <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
@@ -122,10 +124,10 @@ function Body({ match, actor, accent, pickValues, onScore, onRestart, onClose }:
                 accessibilityRole="button"
                 style={({ pressed }) => [styles.primary, pressed && { transform: [{ scale: 0.97 }] }]}>
                 <LinearGradient
-                  colors={picked ? [Palette.gold, Palette.goldDark] : ['#4b5a55', '#3a4642']}
+                  colors={picked ? palette.cta : palette.ctaOff}
                   style={StyleSheet.absoluteFill}
                 />
-                <Text style={[styles.primaryText, !picked && { color: Palette.textMuted }]} numberOfLines={1}>
+                <Text style={[styles.primaryText, !picked && { color: palette.textMuted }]} numberOfLines={1}>
                   {picked ? t.match.scoreIn(pickedPoints, categoryName(t, picked)) : t.match.pickFirst}
                 </Text>
               </Pressable>
@@ -136,14 +138,14 @@ function Body({ match, actor, accent, pickValues, onScore, onRestart, onClose }:
                 onPress={restart}
                 accessibilityRole="button"
                 style={({ pressed }) => [finished ? styles.primary : styles.secondary, pressed && { opacity: 0.8 }]}>
-                {finished && <LinearGradient colors={[Palette.gold, Palette.goldDark]} style={StyleSheet.absoluteFill} />}
+                {finished && <LinearGradient colors={palette.cta} style={StyleSheet.absoluteFill} />}
                 <Text style={finished ? styles.primaryText : styles.secondaryText}>{t.match.restart}</Text>
               </Pressable>
               <Pressable
                 onPress={onClose}
                 accessibilityRole="button"
                 style={({ pressed }) => [finished ? styles.secondary : styles.primary, pressed && { opacity: 0.8 }]}>
-                {!finished && <LinearGradient colors={[Palette.gold, Palette.goldDark]} style={StyleSheet.absoluteFill} />}
+                {!finished && <LinearGradient colors={palette.cta} style={StyleSheet.absoluteFill} />}
                 <Text style={finished ? styles.secondaryText : styles.primaryText}>{t.match.close}</Text>
               </Pressable>
             </>
@@ -170,6 +172,7 @@ function Body({ match, actor, accent, pickValues, onScore, onRestart, onClose }:
 
 /** Farkle: jugadores de mayor a menor puntuación, con su avance hacia la meta. En los demás juegos, el orden de turno. */
 function RankList({ match, actor, accent }: { match: Match; actor: number; accent: string }) {
+  const styles = useStyles();
   const t = useStrings();
   const points = totals(match);
   const finished = isFinished(match);
@@ -218,6 +221,8 @@ type TableProps = {
 
 /** Hoja de Generala: una fila por categoría y una columna por jugador (se desplaza si no caben). */
 function YahtzeeTable({ match, actor, accent, pickValues, picked, onPick }: TableProps) {
+  const palette = usePalette();
+  const styles = useStyles();
   const t = useStrings();
   const { width } = useWindowDimensions();
   if (match.game !== 'yahtzee') return null;
@@ -240,8 +245,8 @@ function YahtzeeTable({ match, actor, accent, pickValues, picked, onPick }: Tabl
           accessibilityRole="button"
           accessibilityState={{ selected: on }}
           accessibilityLabel={`${categoryName(t, category)}: ${categoryScore(category, pickValues)}`}
-          style={[styles.pick, on && { backgroundColor: Palette.gold, borderColor: Palette.gold }]}>
-          <Text style={[styles.pickText, on && { color: '#2b1d00' }]}>{categoryScore(category, pickValues)}</Text>
+          style={[styles.pick, on && { backgroundColor: palette.accent, borderColor: palette.accent }]}>
+          <Text style={[styles.pickText, on && { color: palette.onAccent }]}>{categoryScore(category, pickValues)}</Text>
         </Pressable>
       );
     }
@@ -281,7 +286,7 @@ function YahtzeeTable({ match, actor, accent, pickValues, picked, onPick }: Tabl
         {row(
           t.match.bonus,
           (i) => (
-            <Text style={[styles.cellValue, sums[i].bonus > 0 && { color: Palette.gold }]}>
+            <Text style={[styles.cellValue, sums[i].bonus > 0 && { color: palette.accent }]}>
               {sums[i].bonus > 0 ? `+${sums[i].bonus}` : sums[i].upperDone ? '0' : `${sums[i].upper}/${UPPER_BONUS_AT}`}
             </Text>
           ),
@@ -296,7 +301,7 @@ function YahtzeeTable({ match, actor, accent, pickValues, picked, onPick }: Tabl
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((palette) => StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0, 0, 0, 0.55)' },
   sheet: {
     maxHeight: '88%',
@@ -305,18 +310,18 @@ const styles = StyleSheet.create({
     gap: 10,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    backgroundColor: '#0d2f25',
+    backgroundColor: palette.sheet,
     borderWidth: 1.5,
     borderBottomWidth: 0,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
   },
-  grabber: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: Palette.cardBorder },
-  title: { color: Palette.text, fontSize: 24, fontWeight: '800' },
-  subtitle: { color: Palette.textMuted, fontSize: 13, lineHeight: 18 },
+  grabber: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: palette.cardBorder },
+  title: { color: palette.text, fontSize: 24, fontWeight: '800' },
+  subtitle: { color: palette.textMuted, fontSize: 13, lineHeight: 18 },
   body: { flexGrow: 0 },
   footer: { flexDirection: 'row', gap: 12, paddingTop: 6 },
   primary: { flex: 1.6, height: 54, borderRadius: 27, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-  primaryText: { color: '#2b1d00', fontSize: 16, fontWeight: '800' },
+  primaryText: { color: palette.ctaText, fontSize: 16, fontWeight: '800' },
   secondary: {
     flex: 1,
     height: 54,
@@ -324,11 +329,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: Palette.cardBorder,
-    backgroundColor: Palette.card,
+    borderColor: palette.cardBorder,
+    backgroundColor: palette.card,
   },
-  secondaryText: { color: Palette.text, fontSize: 16, fontWeight: '800' },
-  label: { color: Palette.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 2 },
+  secondaryText: { color: palette.text, fontSize: 16, fontWeight: '800' },
+  label: { color: palette.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 2 },
   list: { gap: 10, paddingBottom: 4 },
   rankRow: {
     flexDirection: 'row',
@@ -337,25 +342,25 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 18,
     borderWidth: 1.5,
-    borderColor: Palette.cardBorder,
-    backgroundColor: Palette.card,
+    borderColor: palette.cardBorder,
+    backgroundColor: palette.card,
   },
-  rank: { width: 22, color: Palette.textMuted, fontSize: 16, fontWeight: '800', textAlign: 'center' },
+  rank: { width: 22, color: palette.textMuted, fontSize: 16, fontWeight: '800', textAlign: 'center' },
   rankText: { flex: 1, gap: 8 },
   rankLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  rankName: { flexShrink: 1, color: Palette.text, fontSize: 17, fontWeight: '800' },
+  rankName: { flexShrink: 1, color: palette.text, fontSize: 17, fontWeight: '800' },
   turnTag: { flex: 1, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
-  rankPoints: { color: Palette.text, fontSize: 18, fontWeight: '800', marginLeft: 'auto' },
+  rankPoints: { color: palette.text, fontSize: 18, fontWeight: '800', marginLeft: 'auto' },
   bar: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255, 255, 255, 0.1)', overflow: 'hidden' },
   barFill: { height: 6, borderRadius: 3 },
   tableRow: { flexDirection: 'row', alignItems: 'center', minHeight: 38 },
-  rowLabel: { width: LABEL_WIDTH, color: Palette.text, fontSize: 14, fontWeight: '600', paddingRight: 8 },
+  rowLabel: { width: LABEL_WIDTH, color: palette.text, fontSize: 14, fontWeight: '600', paddingRight: 8 },
   rowLabelStrong: { fontWeight: '800' },
   cell: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', paddingVertical: 3 },
-  head: { color: Palette.text, fontSize: 13, fontWeight: '800', paddingHorizontal: 4 },
-  cellValue: { color: Palette.text, fontSize: 15, fontWeight: '700' },
-  totalValue: { color: Palette.gold, fontSize: 17, fontWeight: '800' },
-  cellEmpty: { color: Palette.cardBorder, fontSize: 18 },
+  head: { color: palette.text, fontSize: 13, fontWeight: '800', paddingHorizontal: 4 },
+  cellValue: { color: palette.text, fontSize: 15, fontWeight: '700' },
+  totalValue: { color: palette.accent, fontSize: 17, fontWeight: '800' },
+  cellEmpty: { color: palette.cardBorder, fontSize: 18 },
   pick: {
     minWidth: 44,
     height: 32,
@@ -364,9 +369,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: Palette.gold,
-    backgroundColor: 'rgba(242, 193, 78, 0.12)',
+    borderColor: palette.accent,
+    backgroundColor: palette.accentSoft,
   },
-  pickText: { color: Palette.gold, fontSize: 14, fontWeight: '800' },
-  divider: { height: 1, backgroundColor: Palette.cardBorder, marginVertical: 4 },
-});
+  pickText: { color: palette.accent, fontSize: 14, fontWeight: '800' },
+  divider: { height: 1, backgroundColor: palette.cardBorder, marginVertical: 4 },
+}));

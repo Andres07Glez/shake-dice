@@ -28,7 +28,6 @@
     "src/components/external-link.tsx",
     "src/components/themed-*",
     "src/components/ui",
-    "src/hooks/use-theme.ts",
     "src/hooks/use-color-scheme*"
   ]
 }

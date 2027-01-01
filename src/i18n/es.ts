@@ -64,6 +64,8 @@ export const es = {
     backLabel: 'Volver al inicio',
     kicker: 'AJUSTES',
     title: 'A tu manera',
+    themeTitle: 'Tema',
+    themes: { felt: 'Tapete', glass: 'Cristal' },
     soundTitle: 'Sonido',
     soundHelp: 'Los dados y la ruleta suenan al lanzar. También puedes silenciarlo con el 🔊 de cada pantalla.',
     volumeTitle: 'Volumen',

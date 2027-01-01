@@ -6,11 +6,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DIE_2D_BOX, Die2D } from '@/components/die-2d';
 import { Die3D } from '@/components/die-3d';
-import { Palette } from '@/constants/dice-theme';
 import { useStrings } from '@/i18n';
 import { selection } from '@/lib/haptics';
 import { FLAT_FROM_COUNT, rollDie } from '@/lib/dice3d';
 import { DiceCount, loadMode, MAX_DICE, saveMode } from '@/lib/storage';
+import { ScreenBackground } from '@/components/screen-background';
+import { themed, usePalette } from '@/hooks/use-theme';
 
 const OPTIONS = Array.from({ length: MAX_DICE }, (_, i) => (i + 1) as DiceCount);
 
@@ -23,6 +24,8 @@ const PREVIEW_OVERLAP = 0.4;
 const rollMany = (count: number) => Array.from({ length: count }, rollDie);
 
 export default function SelectScreen() {
+  const palette = usePalette();
+  const styles = useStyles();
   const t = useStrings();
   const insets = useSafeAreaInsets();
   const [selected, setSelected] = useState<DiceCount | null>(null);
@@ -61,8 +64,7 @@ export default function SelectScreen() {
   const flat = shownCount >= FLAT_FROM_COUNT;
 
   return (
-    <LinearGradient
-      colors={[Palette.bgTop, Palette.bgMid, Palette.bgBottom]}
+    <ScreenBackground
       style={[styles.screen, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>
       <View style={styles.header}>
         <View style={styles.kickerRow}>
@@ -190,19 +192,19 @@ export default function SelectScreen() {
             pressed && { transform: [{ scale: 0.97 }] },
           ]}>
           <LinearGradient
-            colors={selected ? [Palette.gold, Palette.goldDark] : ['#4b5a55', '#3a4642']}
+            colors={selected ? palette.cta : palette.ctaOff}
             style={StyleSheet.absoluteFill}
           />
-          <Text style={[styles.ctaText, !selected && { color: Palette.textMuted }]}>
+          <Text style={[styles.ctaText, !selected && { color: palette.textMuted }]}>
             {selected ? t.continue : t.select.pickOption}
           </Text>
         </Pressable>
       </View>
-    </LinearGradient>
+    </ScreenBackground>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((palette) => StyleSheet.create({
   screen: { flex: 1, paddingHorizontal: 20, justifyContent: 'space-between' },
   header: { gap: 10, paddingTop: 12 },
   kickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -210,26 +212,26 @@ const styles = StyleSheet.create({
   settingsButton: { width: 36, height: 36, marginVertical: -12, alignItems: 'center', justifyContent: 'center' },
   settingsIcon: { fontSize: 22 },
   headerButtons: { flexDirection: 'row', gap: 10 },
-  kicker: { color: Palette.gold, fontSize: 12, fontWeight: '700', letterSpacing: 3 },
-  title: { color: Palette.text, fontSize: 36, fontWeight: '800', lineHeight: 42 },
+  kicker: { color: palette.accent, fontSize: 12, fontWeight: '700', letterSpacing: 3 },
+  title: { color: palette.text, fontSize: 36, fontWeight: '800', lineHeight: 42 },
   card: {
     gap: 14,
     paddingVertical: 16,
     paddingHorizontal: 14,
     borderRadius: 24,
-    backgroundColor: Palette.card,
+    backgroundColor: palette.card,
     borderWidth: 1.5,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
   },
   cardSelected: {
-    borderColor: Palette.gold,
-    backgroundColor: 'rgba(242, 193, 78, 0.10)',
+    borderColor: palette.accent,
+    backgroundColor: palette.accentSoft,
   },
   preview: { height: 170, alignItems: 'center', justifyContent: 'center' },
   previewDice: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' },
   cardText: { gap: 4, alignItems: 'center' },
-  cardTitle: { color: Palette.text, fontSize: 22, fontWeight: '800' },
-  cardSubtitle: { color: Palette.textMuted, fontSize: 13, lineHeight: 18, textAlign: 'center' },
+  cardTitle: { color: palette.text, fontSize: 22, fontWeight: '800' },
+  cardSubtitle: { color: palette.textMuted, fontSize: 13, lineHeight: 18, textAlign: 'center' },
   picker: { flexDirection: 'row', justifyContent: 'space-between' },
   pickerButton: {
     width: 48,
@@ -238,12 +240,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
     backgroundColor: 'rgba(255, 255, 255, 0.04)',
   },
-  pickerButtonOn: { borderColor: Palette.gold, backgroundColor: Palette.gold },
-  pickerText: { color: Palette.text, fontSize: 20, fontWeight: '800' },
-  pickerTextOn: { color: '#2b1d00' },
+  pickerButtonOn: { borderColor: palette.accent, backgroundColor: palette.accent },
+  pickerText: { color: palette.text, fontSize: 20, fontWeight: '800' },
+  pickerTextOn: { color: palette.onAccent },
   actions: { gap: 12 },
   links: { flexDirection: 'row', gap: 10 },
   link: {
@@ -255,13 +257,15 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 8,
     borderRadius: 18,
-    backgroundColor: Palette.card,
+    backgroundColor: palette.card,
     borderWidth: 1.5,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
   },
   linkEmoji: { fontSize: 24 },
-  linkTitle: { flexShrink: 1, color: Palette.text, fontSize: 16, fontWeight: '800' },
+  linkTitle: { flexShrink: 1, color: palette.text, fontSize: 16, fontWeight: '800' },
   cta: {
+    borderWidth: palette.ctaBorderWidth,
+    borderColor: palette.ctaBorder,
     height: 58,
     borderRadius: 29,
     overflow: 'hidden',
@@ -269,5 +273,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   ctaDisabled: { opacity: 0.8 },
-  ctaText: { color: '#2b1d00', fontSize: 18, fontWeight: '800', letterSpacing: 0.5 },
-});
+  ctaText: { color: palette.ctaText, fontSize: 18, fontWeight: '800', letterSpacing: 0.5 },
+}));

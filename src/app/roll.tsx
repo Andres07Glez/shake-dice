@@ -7,7 +7,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { INITIAL_INDEX, layoutFor } from '@/components/dice-layout';
 import { Die } from '@/components/die';
-import { Palette } from '@/constants/dice-theme';
 import { useDiceSound } from '@/hooks/use-dice-sound';
 import { useScreenAwake } from '@/hooks/use-screen-awake';
 import { useSettings } from '@/hooks/use-settings';
@@ -29,6 +28,8 @@ import {
   RollSpec,
 } from '@/lib/rpg';
 import { HISTORY_LIMIT, loadHistory, RollEntry, saveHistory } from '@/lib/storage';
+import { ScreenBackground } from '@/components/screen-background';
+import { themed, usePalette } from '@/hooks/use-theme';
 
 /** Desglose bajo el total: "4 + 6 + 3", o "17 (descartado 5) + 2" con ventaja o desventaja. */
 function breakdownOf(spec: RollSpec, result: RollResult, t: Strings): string | null {
@@ -43,6 +44,8 @@ function breakdownOf(spec: RollSpec, result: RollResult, t: Strings): string | n
 type Phase = 'idle' | 'shaking' | 'landing';
 
 export default function RollScreen() {
+  const palette = usePalette();
+  const styles = useStyles();
   const t = useStrings();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -157,8 +160,7 @@ export default function RollScreen() {
   const breakdown = result ? breakdownOf(spec, result, t) : null;
 
   return (
-    <LinearGradient
-      colors={[Palette.bgTop, Palette.bgMid, Palette.bgBottom]}
+    <ScreenBackground
       style={[styles.screen, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 20 }]}>
       <View style={styles.topBar}>
         <Pressable
@@ -252,22 +254,22 @@ export default function RollScreen() {
         accessibilityLabel={t.rollScreen.rollLabel}
         style={({ pressed }) => [styles.cta, pressed && { transform: [{ scale: 0.97 }] }]}>
         <LinearGradient
-          colors={rolling ? ['#6b6240', '#524a2f'] : [Palette.gold, Palette.goldDark]}
+          colors={rolling ? palette.ctaBusy : palette.cta}
           style={StyleSheet.absoluteFill}
         />
         <Text style={styles.ctaText}>
           {phase === 'shaking' ? t.shaking : phase === 'landing' ? t.rolling : t.roll}
         </Text>
       </Pressable>
-    </LinearGradient>
+    </ScreenBackground>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((palette) => StyleSheet.create({
   screen: { flex: 1, paddingHorizontal: 20 },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   backButton: { paddingVertical: 8 },
-  backText: { color: Palette.text, fontSize: 16, fontWeight: '600' },
+  backText: { color: palette.text, fontSize: 16, fontWeight: '600' },
   topRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   soundButton: {
     width: 38,
@@ -275,12 +277,12 @@ const styles = StyleSheet.create({
     borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Palette.card,
+    backgroundColor: palette.card,
     borderWidth: 1,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
   },
   soundIcon: { fontSize: 18 },
-  modeText: { color: Palette.gold, fontSize: 13, fontWeight: '700', letterSpacing: 1.5 },
+  modeText: { color: palette.accent, fontSize: 13, fontWeight: '700', letterSpacing: 1.5 },
   table: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   felt: {
     position: 'absolute',
@@ -292,37 +294,39 @@ const styles = StyleSheet.create({
   diceRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center' },
   result: { minHeight: 96, alignItems: 'center', justifyContent: 'center' },
   resultInner: { alignItems: 'center' },
-  total: { color: Palette.text, fontSize: 64, fontWeight: '800', lineHeight: 70 },
-  totalCrit: { color: Palette.gold },
+  total: { color: palette.text, fontSize: 64, fontWeight: '800', lineHeight: 70 },
+  totalCrit: { color: palette.accent },
   totalFail: { color: '#ff7a6e' },
-  critText: { color: Palette.gold, fontSize: 16, fontWeight: '800', letterSpacing: 2 },
+  critText: { color: palette.accent, fontSize: 16, fontWeight: '800', letterSpacing: 2 },
   breakdown: {
-    color: Palette.textMuted,
+    color: palette.textMuted,
     fontSize: 18,
     fontWeight: '600',
     letterSpacing: 1,
     textAlign: 'center',
   },
-  placeholder: { color: Palette.textMuted, fontSize: 15 },
+  placeholder: { color: palette.textMuted, fontSize: 15 },
   history: { gap: 8, marginBottom: 18 },
-  historyLabel: { color: Palette.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 2 },
+  historyLabel: { color: palette.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 2 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 14,
-    backgroundColor: Palette.card,
+    backgroundColor: palette.card,
     borderWidth: 1,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
   },
-  chipFirst: { borderColor: Palette.gold },
-  chipText: { color: Palette.text, fontSize: 14, fontWeight: '700' },
+  chipFirst: { borderColor: palette.accent },
+  chipText: { color: palette.text, fontSize: 14, fontWeight: '700' },
   cta: {
+    borderWidth: palette.ctaBorderWidth,
+    borderColor: palette.ctaBorder,
     height: 62,
     borderRadius: 31,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ctaText: { color: '#2b1d00', fontSize: 20, fontWeight: '800', letterSpacing: 1 },
-});
+  ctaText: { color: palette.ctaText, fontSize: 20, fontWeight: '800', letterSpacing: 1 },
+}));

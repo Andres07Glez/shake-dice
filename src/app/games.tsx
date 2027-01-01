@@ -1,17 +1,18 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Palette } from '@/constants/dice-theme';
 import { usePlayers } from '@/hooks/use-players';
 import { useStrings } from '@/i18n';
 import { selection } from '@/lib/haptics';
 import { Game, GAMES } from '@/lib/games';
 import { MIN_MATCH_PLAYERS, resolveNames } from '@/lib/match';
+import { ScreenBackground } from '@/components/screen-background';
+import { themed, usePalette } from '@/hooks/use-theme';
 
 function GameCard({ game, index }: { game: Game; index: number }) {
+  const styles = useStyles();
   const t = useStrings();
   const { name, help } = t.games[game.id];
   return (
@@ -44,6 +45,8 @@ function GameCard({ game, index }: { game: Game; index: number }) {
 
 /** Quién juega, a un toque de cambiarlo: con 2 o más los juegos llevan turnos y marcador. */
 function PlayersCard() {
+  const palette = usePalette();
+  const styles = useStyles();
   const t = useStrings();
   const { names } = usePlayers();
   const resolved = names ? resolveNames(names, t.players.defaultName) : null;
@@ -64,16 +67,17 @@ function PlayersCard() {
           {summary}
         </Text>
       </View>
-      <Text style={[styles.chevron, { color: Palette.gold }]}>›</Text>
+      <Text style={[styles.chevron, { color: palette.accent }]}>›</Text>
     </Pressable>
   );
 }
 
 export default function GamesScreen() {
+  const styles = useStyles();
   const t = useStrings();
   const insets = useSafeAreaInsets();
   return (
-    <LinearGradient colors={[Palette.bgTop, Palette.bgMid, Palette.bgBottom]} style={styles.screen}>
+    <ScreenBackground style={styles.screen}>
       <ScrollView
         contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}
         showsVerticalScrollIndicator={false}>
@@ -100,19 +104,19 @@ export default function GamesScreen() {
           ))}
         </View>
       </ScrollView>
-    </LinearGradient>
+    </ScreenBackground>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((palette) => StyleSheet.create({
   screen: { flex: 1 },
   content: { flexGrow: 1, paddingHorizontal: 20, gap: 22 },
   backButton: { paddingVertical: 8, alignSelf: 'flex-start' },
-  backText: { color: Palette.text, fontSize: 16, fontWeight: '600' },
+  backText: { color: palette.text, fontSize: 16, fontWeight: '600' },
   header: { gap: 8 },
-  kicker: { color: Palette.gold, fontSize: 12, fontWeight: '700', letterSpacing: 3 },
-  title: { color: Palette.text, fontSize: 34, fontWeight: '800', lineHeight: 40 },
-  subtitle: { color: Palette.textMuted, fontSize: 14, lineHeight: 20 },
+  kicker: { color: palette.accent, fontSize: 12, fontWeight: '700', letterSpacing: 3 },
+  title: { color: palette.text, fontSize: 34, fontWeight: '800', lineHeight: 40 },
+  subtitle: { color: palette.textMuted, fontSize: 14, lineHeight: 20 },
   list: { gap: 12 },
   playersCard: {
     flexDirection: 'row',
@@ -121,21 +125,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 22,
-    backgroundColor: Palette.card,
+    backgroundColor: palette.card,
     borderWidth: 1.5,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
   },
   playersEmoji: { fontSize: 26 },
-  playersTitle: { color: Palette.text, fontSize: 18, fontWeight: '800' },
+  playersTitle: { color: palette.text, fontSize: 18, fontWeight: '800' },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
     padding: 14,
     borderRadius: 22,
-    backgroundColor: Palette.card,
+    backgroundColor: palette.card,
     borderWidth: 1.5,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
   },
   tile: {
     width: 64,
@@ -148,9 +152,9 @@ const styles = StyleSheet.create({
   emoji: { fontSize: 32 },
   cardText: { flex: 1, gap: 4 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  cardTitle: { color: Palette.text, fontSize: 20, fontWeight: '800' },
+  cardTitle: { color: palette.text, fontSize: 20, fontWeight: '800' },
   badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, borderWidth: 1 },
   badgeText: { fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
-  cardHelp: { color: Palette.textMuted, fontSize: 13, lineHeight: 18 },
+  cardHelp: { color: palette.textMuted, fontSize: 13, lineHeight: 18 },
   chevron: { fontSize: 30, fontWeight: '700' },
-});
+}));
