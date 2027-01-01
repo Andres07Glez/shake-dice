@@ -67,14 +67,24 @@ export default function SelectScreen() {
       <View style={styles.header}>
         <View style={styles.kickerRow}>
           <Text style={styles.kicker}>{t.select.kicker}</Text>
-          <Pressable
-            onPress={() => router.push('/settings')}
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityLabel={t.select.settingsLabel}
-            style={({ pressed }) => [styles.settingsButton, pressed && { opacity: 0.7 }]}>
-            <Text style={styles.settingsIcon}>⚙️</Text>
-          </Pressable>
+          <View style={styles.headerButtons}>
+            <Pressable
+              onPress={() => router.push('/stats')}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={t.select.statsLabel}
+              style={({ pressed }) => [styles.settingsButton, pressed && { opacity: 0.7 }]}>
+              <Text style={styles.settingsIcon}>📊</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => router.push('/settings')}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={t.select.settingsLabel}
+              style={({ pressed }) => [styles.settingsButton, pressed && { opacity: 0.7 }]}>
+              <Text style={styles.settingsIcon}>⚙️</Text>
+            </Pressable>
+          </View>
         </View>
         <Text style={styles.title}>{t.select.title}</Text>
       </View>
@@ -199,6 +209,7 @@ const styles = StyleSheet.create({
   // Los márgenes negativos dejan la fila tan alta como el texto, para no alargar una pantalla sin scroll.
   settingsButton: { width: 36, height: 36, marginVertical: -12, alignItems: 'center', justifyContent: 'center' },
   settingsIcon: { fontSize: 22 },
+  headerButtons: { flexDirection: 'row', gap: 10 },
   kicker: { color: Palette.gold, fontSize: 12, fontWeight: '700', letterSpacing: 3 },
   title: { color: Palette.text, fontSize: 36, fontWeight: '800', lineHeight: 42 },
   card: {

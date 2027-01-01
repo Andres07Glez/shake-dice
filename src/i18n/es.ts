@@ -33,6 +33,30 @@ export const es = {
     decideLabel: 'Dados de decisión',
     decideTitle: 'Decidir',
     settingsLabel: 'Ajustes',
+    statsLabel: 'Estadísticas',
+  },
+
+  stats: {
+    back: '‹  Volver',
+    backLabel: 'Volver al inicio',
+    kicker: 'ESTADÍSTICAS',
+    title: '¿Están\ncargados?',
+    empty: 'Todavía no hay tiradas. Lanza dados, juega o usa la moneda y el sí/no, y vuelve aquí.',
+    total: (n: number) => `${n} ${n === 1 ? 'resultado' : 'resultados'}`,
+    fair: 'Dentro de lo normal',
+    fairHelp: 'Las diferencias entre caras son las que da el azar.',
+    uneven: 'Más desigual de lo normal',
+    unevenHelp: 'Con un dado perfecto pasa menos de 1 de cada 100 veces. Sigue tirando a ver si se mantiene.',
+    few: 'Aún es pronto',
+    fewHelp: (n: number) => `${n === 1 ? 'Falta 1 resultado' : `Faltan ${n} resultados`} para poder juzgarlo.`,
+    expected: 'La raya marca lo esperado con un dado perfecto.',
+    d100Note: 'Cada tirada de d100 cuenta como dos d10.',
+    rowLabel: (face: string, count: number, percent: number) => `${face}: ${count}, ${percent} %`,
+    clear: 'Borrar estadísticas',
+    clearTitle: '¿Borrar las estadísticas?',
+    clearBody: 'Se ponen a cero todos los contadores y no se puede deshacer.',
+    cancel: 'Cancelar',
+    clearConfirm: 'Borrar',
   },
 
   settings: {
@@ -52,6 +76,10 @@ export const es = {
     historyHelp: 'Enseña las últimas tiradas bajo los dados. Si lo apagas, tampoco se guardan.',
     clearHistory: 'Borrar historial',
     historyCleared: 'Historial borrado',
+    clearTitle: '¿Borrar el historial?',
+    clearBody: 'Se borran las últimas tiradas guardadas y no se puede deshacer. Las estadísticas no se tocan.',
+    cancel: 'Cancelar',
+    clearConfirm: 'Borrar',
   },
 
   decide: {

@@ -59,8 +59,13 @@ Ordenadas de mayor a menor impacto frente al esfuerzo.
    dados clásicos y de rol, y un historial de partidas.
 6. **Personalización:** temas de colores (madera, neón, cristal), volumen y sonidos
    distintos. Buen lugar para monetizar con una compra única "Pro".
-7. **Estadísticas:** frecuencia de cada resultado, para quien quiere comprobar que sus
-   dados "no están cargados".
+7. ✅ **Estadísticas:** frecuencia de cada resultado, para quien quiere comprobar que sus dados "no están
+   cargados". Hecho (falta probarlo en el teléfono): 📊 en la cabecera del inicio abre `src/app/stats.tsx`.
+   Solo se guardan contadores por cara (`dado:stats`), no las tiradas: d4, d6, d8, d10, d12, d20, moneda y
+   sí/no (`src/lib/stats.ts`, `src/hooks/use-stats.ts`). Cuentan los dados clásicos y de rol (con ventaja,
+   los dos d20; cada d100 como dos d10), los juegos (solo los dados que se tiran, no los retenidos) y
+   `/decide` salvo la ruleta. Se cuentan aunque "Mostrar historial" esté apagado; se borran desde la propia
+   pantalla. El veredicto es una prueba chi-cuadrado al 1 %, con al menos 5 resultados esperados por cara.
 8. **Detalles útiles:** (pantalla encendida: hecha en los ajustes, punto 10) widget de lanzamiento
    rápido y compartir el resultado.
 9. ✅ **Agitado continuo:** mientras se agita el teléfono los dados siguen girando en el aire y
@@ -189,5 +194,5 @@ el teléfono (diciembre de 2026).
   no dibuja la sombra del número. Medido tras el cambio: d20 ~41 fps de promedio en 10 tiradas; el d12
   se da por bueno (~50 fps o más). Se deja así. Si en el futuro hiciera falta más: un solo `Canvas` para todos los dados (hoy es uno por
   dado) o fichas planas desde 3 dados d12/d20.
-- Siguiente paso sugerido: estadísticas (7) y temas (6) y, con la versión casi definitiva, el APK de `preview` y la ficha de Play Store. Sin publicar hasta entonces y sin backend: todo
+- Siguiente paso sugerido: probar en el teléfono las estadísticas (7); después, temas (6) y, con la versión casi definitiva, el APK de `preview` y la ficha de Play Store. Sin publicar hasta entonces y sin backend: todo
   se guarda en el teléfono (`AsyncStorage`).

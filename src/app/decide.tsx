@@ -24,6 +24,7 @@ import { useDiceSound } from '@/hooks/use-dice-sound';
 import { useScreenAwake } from '@/hooks/use-screen-awake';
 import { useSettings } from '@/hooks/use-settings';
 import { SHAKE_COOLDOWN_MS, useShake } from '@/hooks/use-shake';
+import { recordOutcomes } from '@/hooks/use-stats';
 import { useTickSound } from '@/hooks/use-tick-sound';
 import { useStrings } from '@/i18n';
 import { notify, selection, thump } from '@/lib/haptics';
@@ -178,6 +179,8 @@ export default function DecideScreen() {
     ignoreShakeUntil.current = Date.now() + SHAKE_COOLDOWN_MS;
     changePhase('idle');
     setSession((s) => (s ? { ...s, landed: true } : s));
+    // La ruleta no cuenta: sus opciones las escribe el usuario y cambian de una vez a otra.
+    if (active && mode !== 'custom') recordOutcomes([{ id: mode, face: optionOf(active.target, labels.length) }]);
     if (active && showHistory) {
       const label = labels[optionOf(active.target, labels.length)];
       setHistory((h) => ({ mode, items: [label, ...(h.mode === mode ? h.items : [])].slice(0, RECENT_LIMIT) }));
