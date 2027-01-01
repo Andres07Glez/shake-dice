@@ -298,3 +298,50 @@ export function dieSides(
   }
   return sides;
 }
+
+/**
+ * Reflejo del cubo en una mesa brillante: el mismo cubo visto en espejo respecto al plano de la mesa
+ * (`y = size / 2`, bajo el dado en reposo). `(ox, oy)` es el centro del dado en el suelo; al saltar
+ * `lift` px, el reflejo baja lo mismo y se apaga. `faceVisible` lleva ya la opacidad de cada cara.
+ */
+export function reflectionSides(
+  rx: number,
+  ry: number,
+  rz: number,
+  size: number,
+  ox: number,
+  oy: number,
+  lift: number,
+  strength: number,
+): SideInfo[] {
+  'worklet';
+  // y' = size - y: espejo respecto a y = size / 2, antes de inclinar la cámara.
+  const mirror = identity();
+  mirror[5] = -1;
+  mirror[13] = size;
+  const base = mul(mul(rotX(-DEFAULT_TILT), mirror), mul(mul(rotY(ry), rotX(rx)), rotZ(rz)));
+  const viewport = mul(translate(ox, oy + lift, 0), perspective(size * CAMERA));
+  const depth = size / 2;
+  const camera = size * CAMERA;
+  const fade = strength * Math.max(0, 1 - lift / size);
+  const sides: SideInfo[] = [];
+  for (let i = 0; i < 6; i++) {
+    const model = mul(base, FACE_ROT[i]);
+    const nx = model[8];
+    const ny = model[9];
+    const nz = model[10];
+    // El cubo reflejado no está en el origen: la cara se ve si su normal apunta hacia la cámara desde su centro.
+    const toCamera = nz * camera - (nx * model[12] + ny * model[13] + nz * model[14]) - depth;
+    const face = slideAlongZ(mul(viewport, model), depth);
+    const dot = nx * LIGHT[0] - ny * LIGHT[1] + nz * LIGHT[2];
+    const visible = toCamera > 0 ? fade : 0;
+    sides.push({
+      face,
+      core: face,
+      brightness: Math.min(1, Math.max(0, 0.3 + 0.7 * dot)),
+      faceVisible: visible,
+      coreVisible: 0,
+    });
+  }
+  return sides;
+}

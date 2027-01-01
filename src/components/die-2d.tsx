@@ -13,7 +13,8 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { PIPS } from '@/components/die-face';
-import { Palette } from '@/constants/dice-theme';
+import { THEMES } from '@/constants/themes';
+import { useTheme } from '@/hooks/use-theme';
 import { DieKind } from '@/lib/dice-kinds';
 import { thump } from '@/lib/haptics';
 
@@ -36,6 +37,8 @@ type Props = {
 
 /** Caja de layout del dado, en múltiplos de su tamaño (deja sitio al salto y a la sombra). */
 export const DIE_2D_BOX = { w: 1.2, h: 1.35 };
+
+const GLOW = require('@/assets/images/glow.png');
 
 const SPIN_MS = 1450;
 const FLICKER_MS = 85;
@@ -174,6 +177,12 @@ export function Die2D({
       { scale: 1 + (lift.get() / size) * 0.3 },
     ],
   }));
+  // Luz que el dado de vidrio deja en la mesa y su reflejo: bajan y se apagan cuando el dado sube.
+  const glowStyle = useAnimatedStyle(() => ({ opacity: 1 - 0.75 * Math.min(1, lift.get() / (size * 0.5)) }));
+  const mirrorStyle = useAnimatedStyle(() => ({
+    opacity: Math.max(0, 1 - lift.get() / (size * 0.6)),
+    transform: [{ translateY: lift.get() * 0.5 }],
+  }));
   // La sombra del suelo se encoge y se desvanece cuando el dado sube.
   const shadowStyle = useAnimatedStyle(() => {
     const t = Math.min(1, lift.get() / (size * 0.5));
@@ -185,6 +194,10 @@ export function Die2D({
   const bigPip = face === 1;
   const pipR = size * (bigPip ? 0.135 : 0.095);
   const radius = size * 0.2;
+  const { die: skin } = useTheme();
+  // Los dados de rol conservan su color y su acabado en cualquier tema.
+  const look = numeric ? THEMES.felt.die : skin;
+  const pipColor = (bigPip ? skin.pipOne : skin.pip)[1];
 
   return (
     <View style={{ width: boxW, height: boxH }} pointerEvents="none">
@@ -201,6 +214,40 @@ export function Die2D({
           shadowStyle,
         ]}
       />
+      {look.glow && (
+        <Animated.Image
+          source={GLOW}
+          style={[
+            {
+              position: 'absolute',
+              width: size * 1.15,
+              height: size * 0.5,
+              left: (boxW - size * 1.15) / 2 + size * 0.08,
+              top: boxH / 2 + size * 0.34,
+              tintColor: look.glow,
+            },
+            glowStyle,
+          ]}
+        />
+      )}
+      {look.reflection > 0 && (
+        <Animated.View
+          style={[
+            {
+              position: 'absolute',
+              width: size * 0.9,
+              height: size * 0.3,
+              left: (boxW - size * 0.9) / 2,
+              top: (boxH + size) / 2 + size * 0.02,
+            },
+            mirrorStyle,
+          ]}>
+          <LinearGradient
+            colors={[look.face[0], `${look.face[0]}00`]}
+            style={[StyleSheet.absoluteFill, { opacity: look.reflection, borderRadius: radius * 0.6 }]}
+          />
+        </Animated.View>
+      )}
       <Animated.View
         style={[
           { position: 'absolute', width: size, height: size, left: (boxW - size) / 2, top: (boxH - size) / 2 },
@@ -208,17 +255,30 @@ export function Die2D({
         ]}>
         <View style={[styles.body, { borderRadius: radius }]}>
           <LinearGradient
-            colors={numeric ? kind.colors : [Palette.ivoryLight, Palette.ivoryDark]}
+            colors={numeric ? kind.colors : skin.face}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={StyleSheet.absoluteFill}
           />
           {/* Luz suave en la parte de arriba y sombra en la de abajo, para dar volumen */}
           <LinearGradient
-            colors={['rgba(255,255,255,0.35)', 'rgba(255,255,255,0)', 'rgba(42,28,5,0.22)']}
+            colors={look.sheen}
             locations={[0, 0.45, 1]}
             style={StyleSheet.absoluteFill}
           />
+          {look.gloss && (
+            <View
+              style={{
+                position: 'absolute',
+                width: size * 1.6,
+                height: size * 0.2,
+                left: -size * 0.53,
+                top: size * 0.14,
+                backgroundColor: look.gloss,
+                transform: [{ rotate: '-45deg' }],
+              }}
+            />
+          )}
           {numeric && (
             <View style={styles.numberBox}>
               <Text
@@ -245,7 +305,10 @@ export function Die2D({
                     borderRadius: pipR,
                     left: cx - pipR,
                     top: cy - pipR,
-                    backgroundColor: bigPip ? Palette.pipRed : Palette.pip,
+                    backgroundColor: pipColor,
+                    // Cerco oscuro para que el punto claro resalte sobre el vidrio.
+                    borderWidth: skin.pipHalo ? Math.max(1, pipR * 0.14) : 0,
+                    borderColor: skin.pipHalo ?? undefined,
                   },
                 ]}>
                 <View
@@ -268,7 +331,7 @@ export function Die2D({
           style={[
             StyleSheet.absoluteFill,
             styles.outline,
-            { borderRadius: radius },
+            { borderRadius: radius, borderColor: look.outline },
           ]}
         />
         <View
@@ -281,6 +344,7 @@ export function Die2D({
               bottom: size * 0.012,
               borderRadius: radius * 0.9,
               borderWidth: Math.max(1, size * 0.014),
+              borderColor: look.rim,
             },
           ]}
         />
@@ -302,6 +366,6 @@ const styles = StyleSheet.create({
     textShadowRadius: 2,
   },
   tag: { color: 'rgba(255, 253, 246, 0.6)', fontWeight: '700', marginTop: -2 },
-  outline: { borderWidth: 1, borderColor: 'rgba(90, 70, 30, 0.4)' },
-  edge: { position: 'absolute', borderColor: 'rgba(255, 255, 255, 0.55)' },
+  outline: { borderWidth: 1 },
+  edge: { position: 'absolute' },
 });

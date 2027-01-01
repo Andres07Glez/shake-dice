@@ -28,3 +28,19 @@ export function DieShadow({ lift, span, cx, cy, ground }: Props) {
     </Oval>
   );
 }
+
+/** Luz que atraviesa un dado de vidrio y cae sobre la mesa, algo desplazada; se apaga al saltar. */
+export function DieGlow({ lift, span, cx, cy, ground, color }: Props & { color: string }) {
+  const opacity = useDerivedValue(() => 1 - 0.75 * Math.min(1, lift.value / (span * 0.95)));
+  return (
+    <Oval
+      x={cx - span * 0.2}
+      y={cy + ground}
+      width={span * 0.9}
+      height={span * 0.38}
+      color={color}
+      opacity={opacity}>
+      <BlurMask blur={span * 0.16} style="normal" />
+    </Oval>
+  );
+}
