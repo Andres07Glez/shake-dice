@@ -59,6 +59,18 @@ Ordenadas de mayor a menor impacto frente al esfuerzo.
    dados clásicos y de rol, y un historial de partidas.
 6. **Personalización:** temas de colores (madera, neón, cristal), volumen y sonidos
    distintos. Buen lugar para monetizar con una compra única "Pro".
+   - **Hecho (falta probarlo en el teléfono):** sistema de temas y dos temas, **Tapete** (el de siempre) y
+     **Cristal** oscuro, elegibles en Ajustes. Cada tema está en `src/constants/themes.ts` (colores, aspecto
+     del d6 y fondo; `pro` marca cuáles serían de pago, hoy todos desbloqueados). Los estilos usan
+     `themed((palette) => …)` (`src/hooks/use-theme.ts`) y las pantallas, `ScreenBackground`.
+   - Cristal: fondo de vidrio (degradado, foco y franjas, sin texturas externas; `assets/images/glow.png` lo
+     genera `scripts/make-glow.js`) y dados de vidrio **opacos** (no se dibujan las caras de atrás) con brillo,
+     luz en la mesa y reflejo. El reflejo es el cubo en espejo (`reflectionSides` en `src/lib/dice3d.ts`):
+     cuesta dibujar unas caras más por cubo, **medir la fluidez con 3 dados**; si baja, quitarlo poniendo
+     `reflection: 0`. Los dados de rol, la moneda, la ruleta y los colores de cada juego no cambian.
+   - **Pendiente:** Madera y Neón. Texturas CC0 vistas (sin descargar; pedir permiso): madera, Poly Haven
+     `dark_wood` (JPG 1K, 755 KB); fieltro, ambientCG `Fabric086` (gris, se teñiría; zip de 7,9 MB) o Poly
+     Haven `stretch_poplin` (verde, tela tejida, 494 KB). Para vidrio no hay nada útil.
 7. ✅ **Estadísticas:** frecuencia de cada resultado, para quien quiere comprobar que sus dados "no están
    cargados". Hecho (falta probarlo en el teléfono): 📊 en la cabecera del inicio abre `src/app/stats.tsx`.
    Solo se guardan contadores por cara (`dado:stats`), no las tiradas: d4, d6, d8, d10, d12, d20, moneda y
@@ -194,5 +206,5 @@ el teléfono (diciembre de 2026).
   no dibuja la sombra del número. Medido tras el cambio: d20 ~41 fps de promedio en 10 tiradas; el d12
   se da por bueno (~50 fps o más). Se deja así. Si en el futuro hiciera falta más: un solo `Canvas` para todos los dados (hoy es uno por
   dado) o fichas planas desde 3 dados d12/d20.
-- Siguiente paso sugerido: probar en el teléfono las estadísticas (7); después, temas (6) y, con la versión casi definitiva, el APK de `preview` y la ficha de Play Store. Sin publicar hasta entonces y sin backend: todo
+- Siguiente paso sugerido: probar en el teléfono el tema Cristal (6); después, los temas que faltan y, con la versión casi definitiva, el APK de `preview` y la ficha de Play Store. Sin publicar hasta entonces y sin backend: todo
   se guarda en el teléfono (`AsyncStorage`).
