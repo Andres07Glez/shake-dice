@@ -12,7 +12,9 @@ import { useDiceSound } from '@/hooks/use-dice-sound';
 import { useScreenAwake } from '@/hooks/use-screen-awake';
 import { useSettings } from '@/hooks/use-settings';
 import { SHAKE_COOLDOWN_MS, useShake } from '@/hooks/use-shake';
+import { recordOutcomes } from '@/hooks/use-stats';
 import { notify, thump } from '@/lib/haptics';
+import { outcomeOfDie } from '@/lib/stats';
 import { rollKind } from '@/lib/dice-kinds';
 import { type Strings, useStrings } from '@/i18n';
 import { FLAT_FROM_COUNT } from '@/lib/dice3d';
@@ -138,6 +140,7 @@ export default function RollScreen() {
     changePhase('idle');
     setShown(result);
     notify('success');
+    recordOutcomes(result.flatMap((value, i) => outcomeOfDie(kinds[i].id, value) ?? []));
     if (!showHistory) return;
     const entry: RollEntry = rpg
       ? { id: Date.now(), values: result, sides: spec.sides, modifier: spec.modifier, advantage: spec.advantage }
@@ -146,7 +149,7 @@ export default function RollScreen() {
     historyRef.current = updated;
     setHistory(updated);
     saveHistory(updated);
-  }, [count, rpg, spec, changePhase, showHistory]);
+  }, [count, kinds, rpg, spec, changePhase, showHistory]);
 
   useShake(startShake, stopShake);
 

@@ -16,10 +16,12 @@ import { usePlayers } from '@/hooks/use-players';
 import { useScreenAwake } from '@/hooks/use-screen-awake';
 import { useSettings } from '@/hooks/use-settings';
 import { SHAKE_COOLDOWN_MS, useShake } from '@/hooks/use-shake';
+import { recordOutcomes } from '@/hooks/use-stats';
 import { useStrings } from '@/i18n';
 import { notify, selection, thump } from '@/lib/haptics';
 import { rollDie } from '@/lib/dice3d';
 import { endFarkleTurn, isFinished, passTurn, resolveNames, scoreYahtzee, YahtzeeCategory } from '@/lib/match';
+import { outcomeOfDie } from '@/lib/stats';
 import {
   farkleKeepable,
   farkleScore,
@@ -195,6 +197,10 @@ function GameTable({ game, control }: { game: Game; control: MatchControl }) {
     ignoreShakeUntil.current = Date.now() + SHAKE_COOLDOWN_MS;
 
     const result = pending.current;
+    // Solo cuentan los dados que se acaban de tirar: los retenidos y los fijados conservan su valor de antes.
+    recordOutcomes(
+      result.flatMap((value, i) => (heldRef.current[i] || lockedRef.current[i] ? [] : (outcomeOfDie('d6', value) ?? []))),
+    );
     const t = turnRef.current;
     const patch: Partial<GameTurn> = { shown: true, rolls: t.rolls + 1 };
     let feedback: 'success' | 'warning' | 'error' = 'success';
