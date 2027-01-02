@@ -76,7 +76,11 @@ export type Theme = {
   background: {
     /** Degradado vertical. */
     colors: readonly [string, string, ...string[]];
-    locations?: readonly [number, number, ...number[]];
+    /**
+     * Una posición por color. Es obligatorio: en Android, `expo-linear-gradient` ignora que se quiten,
+     * así que al cambiar de tema se quedaban las del anterior y el fondo no cambiaba.
+     */
+    locations: readonly [number, number, ...number[]];
     /** Foco y franjas de luz, como en una mesa de vidrio. */
     reflections: boolean;
   };
@@ -121,7 +125,7 @@ const felt: Theme = {
   },
   finish: 'solid',
   coin: null,
-  background: { colors: ['#0c2a22', '#0f3b2f', '#06170f'], reflections: false },
+  background: { colors: ['#0c2a22', '#0f3b2f', '#06170f'], locations: [0, 0.5, 1], reflections: false },
 };
 
 /** Cristal oscuro: mesa de vidrio y dados de vidrio azul, opacos (no se dibujan las caras de atrás). */

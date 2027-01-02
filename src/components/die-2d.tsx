@@ -262,7 +262,7 @@ export function Die2D({
         <View style={[styles.body, { borderRadius: radius }]}>
           <LinearGradient
             colors={faceColors}
-            locations={tint ? [0, 0.36, 1] : undefined}
+            locations={tint ? [0, 0.36, 1] : [0, 1]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={StyleSheet.absoluteFill}
