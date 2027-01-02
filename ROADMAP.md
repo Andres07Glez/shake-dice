@@ -67,10 +67,21 @@ Ordenadas de mayor a menor impacto frente al esfuerzo.
      genera `scripts/make-glow.js`) y dados de vidrio **opacos** (no se dibujan las caras de atrás) con brillo,
      luz en la mesa y reflejo. El reflejo es el cubo en espejo (`reflectionSides` en `src/lib/dice3d.ts`):
      cuesta dibujar unas caras más por cubo, **medir la fluidez con 3 dados**; si baja, quitarlo poniendo
-     `reflection: 0`. Los dados de rol, la moneda, la ruleta y los colores de cada juego no cambian.
-   - **Pendiente:** Madera y Neón. Texturas CC0 vistas (sin descargar; pedir permiso): madera, Poly Haven
-     `dark_wood` (JPG 1K, 755 KB); fieltro, ambientCG `Fabric086` (gris, se teñiría; zip de 7,9 MB) o Poly
-     Haven `stretch_poplin` (verde, tela tejida, 494 KB). Para vidrio no hay nada útil.
+     `reflection: 0`.
+   - El vidrio (`finish: 'glass'`) también alcanza a los dados de rol (3D y planos, teñidos con su color),
+     la moneda (azul), el sí/no (verde y rojo) y la ruleta (metal de hielo y sectores de vidrio). En los
+     poliedros no hay pasadas extra por cara; su reflejo son dos trazados y sus filos (`polyReflection`).
+     **Medir la fluidez con 3 d20**, que ya era el caso más justo. Los colores de cada juego no cambian.
+   - **Pendiente:** Madera y Neón. Texturas CC0 vistas (sin descargar; pedir permiso antes; sin comprobar
+     que se repitan sin costuras). Tamaños del JPG 1K (Poly Haven) o del zip 1K (ambientCG):
+     - Madera: Poly Haven `dark_wood` (755 KB).
+     - Fieltro: ambientCG `Fabric086` (gris, se teñiría; 7,9 MB) o Poly Haven `stretch_poplin` (verde, 494 KB).
+     - Mármol: ambientCG `Marble012` (blanco, 4,7 MB) o `Marble016` (negro brillante, 4,4 MB).
+     - Cuero: ambientCG `Leather037` (marrón, 7,3 MB) o `Leather026` (negro liso, 6,8 MB).
+     - Pergamino (para rol): ambientCG `Paper006` (4,8 MB; es papel liso, no envejecido).
+     - Mazmorra: Poly Haven `medieval_blocks_06` (bloques de piedra, 514 KB).
+     - Noche de neón: Poly Haven `clean_asphalt` (698 KB) o `brick_wall_10` (ladrillo oscuro, 772 KB).
+     - Vidrio: nada útil; se dibuja por código.
 7. ✅ **Estadísticas:** frecuencia de cada resultado, para quien quiere comprobar que sus dados "no están
    cargados". Hecho (falta probarlo en el teléfono): 📊 en la cabecera del inicio abre `src/app/stats.tsx`.
    Solo se guardan contadores por cara (`dado:stats`), no las tiradas: d4, d6, d8, d10, d12, d20, moneda y
