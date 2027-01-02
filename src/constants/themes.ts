@@ -1,6 +1,7 @@
 /**
- * Temas de la app. Cada uno define los colores de la interfaz, el aspecto de los dados de 6 caras y el
- * fondo. Los dados de rol, la moneda, la ruleta y el color de cada juego no cambian: su color los distingue.
+ * Temas de la app. Cada uno define los colores de la interfaz, el aspecto de los dados de 6 caras, el
+ * acabado del resto (dados de rol, moneda, sí/no y ruleta) y el fondo. El color de cada dado de rol, del
+ * sí/no, de cada sector y de cada juego se conserva en todos los temas: es lo que los distingue.
  */
 
 export type ThemeId = 'felt' | 'glass';
@@ -68,6 +69,10 @@ export type Theme = {
   pro: boolean;
   palette: Palette;
   die: DieSkin;
+  /** Acabado del resto (dados de rol, moneda, sí/no y ruleta): `glass` los vuelve de vidrio teñido. */
+  finish: 'solid' | 'glass';
+  /** Colores de la moneda, caras y canto (`null` = la dorada). */
+  coin: { face: Pair; rim: Pair } | null;
   background: {
     /** Degradado vertical. */
     colors: readonly [string, string, ...string[]];
@@ -114,6 +119,8 @@ const felt: Theme = {
     glow: null,
     reflection: 0,
   },
+  finish: 'solid',
+  coin: null,
   background: { colors: ['#0c2a22', '#0f3b2f', '#06170f'], reflections: false },
 };
 
@@ -155,6 +162,8 @@ const glass: Theme = {
     glow: 'rgba(110, 215, 255, 0.60)',
     reflection: 0.3,
   },
+  finish: 'glass',
+  coin: { face: ['#4f9cc6', '#0f2d4a'], rim: ['#a8dcf5', '#2f7fb0'] },
   background: {
     colors: ['#050b12', '#0f2436', '#14354c', '#07111b'],
     locations: [0, 0.4, 0.72, 1],

@@ -15,6 +15,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { PIPS } from '@/components/die-face';
 import { THEMES } from '@/constants/themes';
 import { useTheme } from '@/hooks/use-theme';
+import { glassTint, withAlpha } from '@/lib/colors';
 import { DieKind } from '@/lib/dice-kinds';
 import { thump } from '@/lib/haptics';
 
@@ -194,9 +195,14 @@ export function Die2D({
   const bigPip = face === 1;
   const pipR = size * (bigPip ? 0.135 : 0.095);
   const radius = size * 0.2;
-  const { die: skin } = useTheme();
-  // Los dados de rol conservan su color y su acabado en cualquier tema.
-  const look = numeric ? THEMES.felt.die : skin;
+  const { die: skin, finish } = useTheme();
+  const glass = finish === 'glass';
+  // En vidrio, las fichas de rol se tiñen con su color; en los demás temas conservan su acabado de siempre.
+  const tint = numeric && glass ? glassTint(kind.colors) : null;
+  const look = numeric && !glass ? THEMES.felt.die : skin;
+  const faceColors: [string, string, ...string[]] = tint ?? (numeric ? kind.colors : skin.face);
+  const mirrorColor = tint ? tint[1] : look.face[0];
+  const glowColor = look.glow && (numeric ? withAlpha(kind.colors[0], 0.6) : look.glow);
   const pipColor = (bigPip ? skin.pipOne : skin.pip)[1];
 
   return (
@@ -214,7 +220,7 @@ export function Die2D({
           shadowStyle,
         ]}
       />
-      {look.glow && (
+      {glowColor && (
         <Animated.Image
           source={GLOW}
           style={[
@@ -224,7 +230,7 @@ export function Die2D({
               height: size * 0.5,
               left: (boxW - size * 1.15) / 2 + size * 0.08,
               top: boxH / 2 + size * 0.34,
-              tintColor: look.glow,
+              tintColor: glowColor,
             },
             glowStyle,
           ]}
@@ -243,7 +249,7 @@ export function Die2D({
             mirrorStyle,
           ]}>
           <LinearGradient
-            colors={[look.face[0], `${look.face[0]}00`]}
+            colors={[mirrorColor, `${mirrorColor}00`]}
             style={[StyleSheet.absoluteFill, { opacity: look.reflection, borderRadius: radius * 0.6 }]}
           />
         </Animated.View>
@@ -255,7 +261,8 @@ export function Die2D({
         ]}>
         <View style={[styles.body, { borderRadius: radius }]}>
           <LinearGradient
-            colors={numeric ? kind.colors : skin.face}
+            colors={faceColors}
+            locations={tint ? [0, 0.36, 1] : undefined}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={StyleSheet.absoluteFill}
