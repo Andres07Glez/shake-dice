@@ -5,7 +5,6 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Die } from '@/components/die';
-import { Palette } from '@/constants/dice-theme';
 import { selection } from '@/lib/haptics';
 import { kindsForSides, rollKind } from '@/lib/dice-kinds';
 import { useStrings } from '@/i18n';
@@ -20,6 +19,8 @@ import {
   RPG_SIDES,
 } from '@/lib/rpg';
 import { loadRpgSpec, saveRpgSpec } from '@/lib/storage';
+import { ScreenBackground } from '@/components/screen-background';
+import { themed, usePalette } from '@/hooks/use-theme';
 
 const DEFAULT_SPEC: RollSpec = { sides: 20, count: 1, modifier: 0, advantage: 'none' };
 
@@ -42,6 +43,7 @@ type StepperProps = {
 
 /** Contador con − y +; manteniendo pulsado sigue sumando o restando. */
 function Stepper({ label, value, disabled = false, canMinus, canPlus, onStep }: StepperProps) {
+  const styles = useStyles();
   const t = useStrings();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // Cada pulsación tiene su número: un bucle de repetición solo sigue vivo mientras sea el de la
@@ -102,6 +104,8 @@ function Stepper({ label, value, disabled = false, canMinus, canPlus, onStep }: 
 }
 
 export default function RpgScreen() {
+  const palette = usePalette();
+  const styles = useStyles();
   const t = useStrings();
   const insets = useSafeAreaInsets();
   const [spec, setSpec] = useState<RollSpec>(DEFAULT_SPEC);
@@ -163,8 +167,7 @@ export default function RpgScreen() {
   const previewSize = 70;
 
   return (
-    <LinearGradient
-      colors={[Palette.bgTop, Palette.bgMid, Palette.bgBottom]}
+    <ScreenBackground
       style={styles.screen}>
       <ScrollView
         contentContainerStyle={[
@@ -275,36 +278,36 @@ export default function RpgScreen() {
           onPress={start}
           accessibilityRole="button"
           style={({ pressed }) => [styles.cta, pressed && { transform: [{ scale: 0.97 }] }]}>
-          <LinearGradient colors={[Palette.gold, Palette.goldDark]} style={StyleSheet.absoluteFill} />
+          <LinearGradient colors={palette.cta} style={StyleSheet.absoluteFill} />
           <Text style={styles.ctaText}>{t.continue}</Text>
         </Pressable>
       </ScrollView>
-    </LinearGradient>
+    </ScreenBackground>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((palette) => StyleSheet.create({
   screen: { flex: 1 },
   content: { flexGrow: 1, paddingHorizontal: 20, gap: 18, justifyContent: 'space-between' },
   backButton: { paddingVertical: 8, alignSelf: 'flex-start' },
-  backText: { color: Palette.text, fontSize: 16, fontWeight: '600' },
+  backText: { color: palette.text, fontSize: 16, fontWeight: '600' },
   header: { gap: 8 },
-  kicker: { color: Palette.gold, fontSize: 12, fontWeight: '700', letterSpacing: 3 },
-  title: { color: Palette.text, fontSize: 34, fontWeight: '800', lineHeight: 40 },
+  kicker: { color: palette.accent, fontSize: 12, fontWeight: '700', letterSpacing: 3 },
+  title: { color: palette.text, fontSize: 34, fontWeight: '800', lineHeight: 40 },
   card: {
     gap: 14,
     paddingVertical: 16,
     paddingHorizontal: 14,
     borderRadius: 24,
-    backgroundColor: 'rgba(242, 193, 78, 0.10)',
+    backgroundColor: palette.accentSoft,
     borderWidth: 1.5,
-    borderColor: Palette.gold,
+    borderColor: palette.accent,
   },
   preview: { height: 150, alignItems: 'center', justifyContent: 'center' },
   previewDice: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   cardText: { gap: 2, alignItems: 'center' },
-  notation: { color: Palette.text, fontSize: 28, fontWeight: '800', letterSpacing: 1 },
-  cardSubtitle: { color: Palette.textMuted, fontSize: 13 },
+  notation: { color: palette.text, fontSize: 28, fontWeight: '800', letterSpacing: 1 },
+  cardSubtitle: { color: palette.textMuted, fontSize: 13 },
   sidesRow: { flexDirection: 'row', gap: 6 },
   sidesButton: {
     flex: 1,
@@ -313,15 +316,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
     backgroundColor: 'rgba(255, 255, 255, 0.04)',
   },
-  sidesButtonOn: { borderColor: Palette.gold, backgroundColor: Palette.gold },
-  sidesText: { color: Palette.text, fontSize: 14, fontWeight: '800' },
-  sidesTextOn: { color: '#2b1d00' },
+  sidesButtonOn: { borderColor: palette.accent, backgroundColor: palette.accent },
+  sidesText: { color: palette.text, fontSize: 14, fontWeight: '800' },
+  sidesTextOn: { color: palette.onAccent },
   steppers: { flexDirection: 'row', gap: 12 },
   stepper: { flex: 1, gap: 8 },
-  sectionLabel: { color: Palette.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 1.5 },
+  sectionLabel: { color: palette.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 1.5 },
   stepRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   stepButton: {
     width: 44,
@@ -330,12 +333,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   stepButtonOff: { opacity: 0.35 },
-  stepSymbol: { color: Palette.text, fontSize: 24, fontWeight: '700', lineHeight: 28 },
-  stepValue: { color: Palette.text, fontSize: 24, fontWeight: '800', minWidth: 48, textAlign: 'center' },
+  stepSymbol: { color: palette.text, fontSize: 24, fontWeight: '700', lineHeight: 28 },
+  stepValue: { color: palette.text, fontSize: 24, fontWeight: '800', minWidth: 48, textAlign: 'center' },
   segments: { flexDirection: 'row', gap: 6, marginTop: 8 },
   segment: {
     flex: 1,
@@ -344,18 +347,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
     backgroundColor: 'rgba(255, 255, 255, 0.04)',
   },
-  segmentOn: { borderColor: Palette.gold, backgroundColor: Palette.gold },
-  segmentText: { color: Palette.text, fontSize: 13, fontWeight: '700' },
-  segmentTextOn: { color: '#2b1d00' },
+  segmentOn: { borderColor: palette.accent, backgroundColor: palette.accent },
+  segmentText: { color: palette.text, fontSize: 13, fontWeight: '700' },
+  segmentTextOn: { color: palette.onAccent },
   cta: {
+    borderWidth: palette.ctaBorderWidth,
+    borderColor: palette.ctaBorder,
     height: 58,
     borderRadius: 29,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ctaText: { color: '#2b1d00', fontSize: 18, fontWeight: '800', letterSpacing: 0.5 },
-});
+  ctaText: { color: palette.ctaText, fontSize: 18, fontWeight: '800', letterSpacing: 0.5 },
+}));

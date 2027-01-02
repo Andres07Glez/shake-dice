@@ -60,6 +60,8 @@ export const en: Strings = {
     backLabel: 'Back to the home screen',
     kicker: 'SETTINGS',
     title: 'Your way',
+    themeTitle: 'Theme',
+    themes: { felt: 'Felt', glass: 'Glass' },
     soundTitle: 'Sound',
     soundHelp: 'The dice and the wheel make noise when they roll. You can also mute it with the 🔊 on each screen.',
     volumeTitle: 'Volume',

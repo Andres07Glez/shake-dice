@@ -2,7 +2,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 
-import { Palette } from '@/constants/dice-theme';
 import { useStrings } from '@/i18n';
 import {
   catanDots,
@@ -16,6 +15,8 @@ import {
   YAHTZEE_ROLLS,
   yahtzeeCombos,
 } from '@/lib/games';
+import { TOKEN } from '@/constants/themes';
+import { themed, usePalette } from '@/hooks/use-theme';
 
 const DANGER = '#ff7a6e';
 
@@ -52,12 +53,14 @@ const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
 /** Texto de ayuda mientras no hay resultado que enseñar. */
 function Placeholder({ rolling }: { rolling: boolean }) {
+  const styles = useStyles();
   const t = useStrings();
   return <Text style={styles.placeholder}>{rolling ? '…' : t.tapToRoll}</Text>;
 }
 
 /** Ficha numerada como las de Catán: el número y los puntos de probabilidad (rojos en el 6 y el 8). */
 function CatanPanel({ values, turn, rolling, rollKey }: PanelProps) {
+  const styles = useStyles();
   const t = useStrings();
   if (!turn.shown) return <Placeholder rolling={rolling} />;
   const total = sum(values);
@@ -66,12 +69,12 @@ function CatanPanel({ values, turn, rolling, rollKey }: PanelProps) {
   return (
     <Animated.View key={rollKey} entering={ZoomIn.springify().damping(12)} style={styles.center}>
       <View style={styles.token}>
-        <LinearGradient colors={[Palette.ivoryLight, Palette.ivoryDark]} style={StyleSheet.absoluteFill} />
-        <Text style={[styles.tokenNumber, hot && { color: Palette.pipRed }]}>{total}</Text>
+        <LinearGradient colors={[TOKEN.light, TOKEN.dark]} style={StyleSheet.absoluteFill} />
+        <Text style={[styles.tokenNumber, hot && { color: TOKEN.hot }]}>{total}</Text>
         {!robber && (
           <View style={styles.dots}>
             {Array.from({ length: catanDots(total) }, (_, i) => (
-              <View key={i} style={[styles.dot, { backgroundColor: hot ? Palette.pipRed : Palette.pip }]} />
+              <View key={i} style={[styles.dot, { backgroundColor: hot ? TOKEN.hot : TOKEN.ink }]} />
             ))}
           </View>
         )}
@@ -85,6 +88,8 @@ function CatanPanel({ values, turn, rolling, rollKey }: PanelProps) {
 }
 
 function MonopolyPanel({ values, turn, rolling, rollKey }: PanelProps) {
+  const palette = usePalette();
+  const styles = useStyles();
   const t = useStrings();
   const jail = turn.streak >= JAIL_DOUBLES;
   const doubles = turn.shown && isDouble(values) && !jail;
@@ -110,7 +115,7 @@ function MonopolyPanel({ values, turn, rolling, rollKey }: PanelProps) {
             return (
               <View
                 key={i}
-                style={[styles.streakPip, on && { backgroundColor: last ? DANGER : Palette.gold, borderColor: last ? DANGER : Palette.gold }]}
+                style={[styles.streakPip, on && { backgroundColor: last ? DANGER : palette.accent, borderColor: last ? DANGER : palette.accent }]}
               />
             );
           })}
@@ -121,6 +126,7 @@ function MonopolyPanel({ values, turn, rolling, rollKey }: PanelProps) {
 }
 
 function YahtzeePanel({ game, values, held, turn, rolling, rollKey }: PanelProps & { game: Game }) {
+  const styles = useStyles();
   const t = useStrings();
   const left = YAHTZEE_ROLLS - turn.rolls;
   const combos = turn.shown ? yahtzeeCombos(values) : [];
@@ -164,6 +170,8 @@ function YahtzeePanel({ game, values, held, turn, rolling, rollKey }: PanelProps
 }
 
 function FarklePanel({ game, values, held, turn, rolling, rollKey, tracked }: PanelProps & { game: Game }) {
+  const palette = usePalette();
+  const styles = useStyles();
   const t = useStrings();
   const picked = values.filter((_, i) => held[i]);
   const keepable = farkleKeepable(picked);
@@ -185,7 +193,7 @@ function FarklePanel({ game, values, held, turn, rolling, rollKey, tracked }: Pa
       ) : (
         <>
           <Text style={styles.label}>{turn.stood !== null ? t.panels.standsWith : t.panels.turnPoints}</Text>
-          <Text style={[styles.total, { color: over ? Palette.gold : Palette.text }]}>{points}</Text>
+          <Text style={[styles.total, { color: over ? palette.accent : palette.text }]}>{points}</Text>
           <Text style={[styles.note, turn.hot && styles.noteGold, !keepable && picked.length > 0 && { color: DANGER }]}>
             {turn.stood !== null
               ? tracked
@@ -208,14 +216,14 @@ function FarklePanel({ game, values, held, turn, rolling, rollKey, tracked }: Pa
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((palette) => StyleSheet.create({
   center: { alignItems: 'center', gap: 4 },
-  placeholder: { color: Palette.textMuted, fontSize: 15 },
-  total: { color: Palette.text, fontSize: 56, fontWeight: '800', lineHeight: 62 },
-  note: { color: Palette.textMuted, fontSize: 14, fontWeight: '600', textAlign: 'center', paddingHorizontal: 12 },
-  noteGold: { color: Palette.gold, fontWeight: '800' },
-  label: { color: Palette.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 2 },
-  hint: { color: Palette.textMuted, fontSize: 12, marginTop: 4 },
+  placeholder: { color: palette.textMuted, fontSize: 15 },
+  total: { color: palette.text, fontSize: 56, fontWeight: '800', lineHeight: 62 },
+  note: { color: palette.textMuted, fontSize: 14, fontWeight: '600', textAlign: 'center', paddingHorizontal: 12 },
+  noteGold: { color: palette.accent, fontWeight: '800' },
+  label: { color: palette.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 2 },
+  hint: { color: palette.textMuted, fontSize: 12, marginTop: 4 },
   token: {
     width: 92,
     height: 92,
@@ -226,7 +234,7 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     borderColor: 'rgba(90, 70, 30, 0.45)',
   },
-  tokenNumber: { color: Palette.pip, fontSize: 40, fontWeight: '800', lineHeight: 44 },
+  tokenNumber: { color: TOKEN.ink, fontSize: 40, fontWeight: '800', lineHeight: 44 },
   tokenRobber: { fontSize: 16, lineHeight: 18 },
   dots: { flexDirection: 'row', gap: 3, height: 10, alignItems: 'center' },
   dot: { width: 6, height: 6, borderRadius: 3 },
@@ -237,21 +245,21 @@ const styles = StyleSheet.create({
     height: 14,
     borderRadius: 7,
     borderWidth: 2,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
     backgroundColor: 'transparent',
   },
-  comboName: { color: Palette.text, fontSize: 30, fontWeight: '800', lineHeight: 36 },
-  comboPoints: { color: Palette.gold, fontSize: 16, fontWeight: '800', letterSpacing: 1 },
+  comboName: { color: palette.text, fontSize: 30, fontWeight: '800', lineHeight: 36 },
+  comboPoints: { color: palette.accent, fontSize: 16, fontWeight: '800', letterSpacing: 1 },
   chips: { flexDirection: 'row', gap: 6, marginTop: 6 },
   chip: {
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
-    backgroundColor: Palette.card,
+    backgroundColor: palette.card,
     borderWidth: 1,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
   },
-  chipText: { color: Palette.text, fontSize: 12, fontWeight: '700' },
+  chipText: { color: palette.text, fontSize: 12, fontWeight: '700' },
   legend: { marginTop: 8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, borderWidth: 1, opacity: 0.8 },
-  legendText: { color: Palette.textMuted, fontSize: 11, fontWeight: '600' },
-});
+  legendText: { color: palette.textMuted, fontSize: 11, fontWeight: '600' },
+}));

@@ -19,7 +19,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Die } from '@/components/die';
 import { Wheel } from '@/components/wheel';
-import { Palette } from '@/constants/dice-theme';
 import { useDiceSound } from '@/hooks/use-dice-sound';
 import { useScreenAwake } from '@/hooks/use-screen-awake';
 import { useSettings } from '@/hooks/use-settings';
@@ -44,6 +43,8 @@ import {
   textKind,
 } from '@/lib/decide';
 import { loadDecide, saveDecide } from '@/lib/storage';
+import { ScreenBackground } from '@/components/screen-background';
+import { themed, usePalette } from '@/hooks/use-theme';
 
 type Phase = 'idle' | 'shaking' | 'landing';
 
@@ -61,6 +62,8 @@ const STAGE_DIE = 236;
 const STAGE_WHEEL = 290;
 
 export default function DecideScreen() {
+  const palette = usePalette();
+  const styles = useStyles();
   const t = useStrings();
   const insets = useSafeAreaInsets();
   const [mode, setMode] = useState<DecideMode>('coin');
@@ -253,7 +256,7 @@ export default function DecideScreen() {
   };
 
   return (
-    <LinearGradient colors={[Palette.bgTop, Palette.bgMid, Palette.bgBottom]} style={styles.screen}>
+    <ScreenBackground style={styles.screen}>
       <View style={[styles.flex, { paddingBottom: keyboardPadding }]} onLayout={onRootLayout}>
         <ScrollView
           ref={scrollRef}
@@ -384,7 +387,7 @@ export default function DecideScreen() {
                       editable={!rolling}
                       maxLength={MAX_FACE_LENGTH}
                       placeholder={t.decide.faceLabel(i + 1)}
-                      placeholderTextColor={Palette.textMuted}
+                      placeholderTextColor={palette.textMuted}
                       returnKeyType="done"
                       autoCorrect={false}
                       accessibilityLabel={t.decide.faceLabel(i + 1)}
@@ -426,20 +429,20 @@ export default function DecideScreen() {
             accessibilityState={{ disabled: rolling || !canRoll }}
             style={({ pressed }) => [styles.cta, pressed && { transform: [{ scale: 0.97 }] }]}>
             <LinearGradient
-              colors={rolling ? ['#6b6240', '#524a2f'] : canRoll ? [Palette.gold, Palette.goldDark] : ['#4b5a55', '#3a4642']}
+              colors={rolling ? palette.ctaBusy : canRoll ? palette.cta : palette.ctaOff}
               style={StyleSheet.absoluteFill}
             />
-            <Text style={[styles.ctaText, !canRoll && !rolling && { color: Palette.textMuted }]}>
+            <Text style={[styles.ctaText, !canRoll && !rolling && { color: palette.textMuted }]}>
               {phase === 'shaking' ? t.shaking : phase === 'landing' ? t.rolling : t.roll}
             </Text>
           </Pressable>
         </View>
       </View>
-    </LinearGradient>
+    </ScreenBackground>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((palette) => StyleSheet.create({
   screen: { flex: 1 },
   flex: { flex: 1 },
   content: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: 16 },
@@ -447,21 +450,21 @@ const styles = StyleSheet.create({
   tapArea: { flexGrow: 1, gap: 16 },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   backButton: { paddingVertical: 8 },
-  backText: { color: Palette.text, fontSize: 16, fontWeight: '600' },
+  backText: { color: palette.text, fontSize: 16, fontWeight: '600' },
   soundButton: {
     width: 38,
     height: 38,
     borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Palette.card,
+    backgroundColor: palette.card,
     borderWidth: 1,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
   },
   soundIcon: { fontSize: 18 },
   header: { gap: 8 },
-  kicker: { color: Palette.gold, fontSize: 12, fontWeight: '700', letterSpacing: 3 },
-  title: { color: Palette.text, fontSize: 34, fontWeight: '800', lineHeight: 40 },
+  kicker: { color: palette.accent, fontSize: 12, fontWeight: '700', letterSpacing: 3 },
+  title: { color: palette.text, fontSize: 34, fontWeight: '800', lineHeight: 40 },
   stage: { alignItems: 'center', justifyContent: 'center' },
   felt: {
     position: 'absolute',
@@ -471,21 +474,21 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.045)',
   },
   result: { minHeight: 64, alignItems: 'center', justifyContent: 'center' },
-  resultText: { color: Palette.text, fontSize: 44, fontWeight: '800', maxWidth: '100%' },
-  placeholder: { color: Palette.textMuted, fontSize: 15, textAlign: 'center' },
+  resultText: { color: palette.text, fontSize: 44, fontWeight: '800', maxWidth: '100%' },
+  placeholder: { color: palette.textMuted, fontSize: 15, textAlign: 'center' },
   history: { gap: 8 },
-  sectionLabel: { color: Palette.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 1.5 },
+  sectionLabel: { color: palette.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 1.5 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 14,
-    backgroundColor: Palette.card,
+    backgroundColor: palette.card,
     borderWidth: 1,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
   },
-  chipFirst: { borderColor: Palette.gold },
-  chipText: { color: Palette.text, fontSize: 14, fontWeight: '700' },
+  chipFirst: { borderColor: palette.accent },
+  chipText: { color: palette.text, fontSize: 14, fontWeight: '700' },
   segments: { flexDirection: 'row', gap: 6 },
   segment: {
     flex: 1,
@@ -495,12 +498,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
     backgroundColor: 'rgba(255, 255, 255, 0.04)',
   },
-  segmentOn: { borderColor: Palette.gold, backgroundColor: Palette.gold },
-  segmentText: { color: Palette.text, fontSize: 13, fontWeight: '700' },
-  segmentTextOn: { color: '#2b1d00' },
+  segmentOn: { borderColor: palette.accent, backgroundColor: palette.accent },
+  segmentText: { color: palette.text, fontSize: 13, fontWeight: '700' },
+  segmentTextOn: { color: palette.onAccent },
   editor: { gap: 10 },
   faceRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   input: {
@@ -508,11 +511,11 @@ const styles = StyleSheet.create({
     height: 46,
     paddingHorizontal: 14,
     borderRadius: 14,
-    color: Palette.text,
+    color: palette.text,
     fontSize: 16,
     fontWeight: '600',
     borderWidth: 1.5,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
     backgroundColor: 'rgba(255, 255, 255, 0.06)',
   },
   removeButton: {
@@ -522,10 +525,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
     backgroundColor: 'rgba(255, 255, 255, 0.04)',
   },
-  removeText: { color: Palette.text, fontSize: 14, fontWeight: '700' },
+  removeText: { color: palette.text, fontSize: 14, fontWeight: '700' },
   addButton: {
     height: 46,
     borderRadius: 14,
@@ -533,16 +536,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderColor: Palette.gold,
+    borderColor: palette.accent,
   },
-  addText: { color: Palette.gold, fontSize: 15, fontWeight: '800' },
+  addText: { color: palette.accent, fontSize: 15, fontWeight: '800' },
   footer: { paddingHorizontal: 20, paddingTop: 8 },
   cta: {
+    borderWidth: palette.ctaBorderWidth,
+    borderColor: palette.ctaBorder,
     height: 62,
     borderRadius: 31,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ctaText: { color: '#2b1d00', fontSize: 20, fontWeight: '800', letterSpacing: 1 },
-});
+  ctaText: { color: palette.ctaText, fontSize: 20, fontWeight: '800', letterSpacing: 1 },
+}));

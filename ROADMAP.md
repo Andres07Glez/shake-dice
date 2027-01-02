@@ -59,6 +59,43 @@ Ordenadas de mayor a menor impacto frente al esfuerzo.
    dados clásicos y de rol, y un historial de partidas.
 6. **Personalización:** temas de colores (madera, neón, cristal), volumen y sonidos
    distintos. Buen lugar para monetizar con una compra única "Pro".
+   - **Hecho, visto en el teléfono y dado por bueno:** sistema de temas y dos temas, **Tapete** (el de siempre) y
+     **Cristal** oscuro, elegibles en Ajustes. Cada tema está en `src/constants/themes.ts` (colores, aspecto
+     del d6 y fondo; `pro` marca cuáles serían de pago, hoy todos desbloqueados). Los estilos usan
+     `themed((palette) => …)` (`src/hooks/use-theme.ts`) y las pantallas, `ScreenBackground`.
+   - Cristal: fondo de vidrio (degradado, foco y franjas, sin texturas externas; `assets/images/glow.png` lo
+     genera `scripts/make-glow.js`) y dados de vidrio **opacos** (no se dibujan las caras de atrás) con brillo,
+     luz en la mesa y reflejo. El reflejo es el cubo en espejo (`reflectionSides` en `src/lib/dice3d.ts`):
+     cuesta dibujar unas caras más por cubo, **medir la fluidez con 3 dados**; si baja, quitarlo poniendo
+     `reflection: 0`.
+   - El vidrio (`finish: 'glass'`) también alcanza a los dados de rol (3D y planos, teñidos con su color),
+     la moneda (azul), el sí/no (verde y rojo) y la ruleta (metal de hielo y sectores de vidrio). En los
+     poliedros no hay pasadas extra por cara; su reflejo son dos trazados y sus filos (`polyReflection`).
+     **Medir la fluidez con 3 d20**, que ya era el caso más justo. Los colores de cada juego no cambian.
+   - **Pendiente:** Madera y Neón. Texturas CC0 vistas (sin descargar; pedir permiso antes; sin comprobar
+     que se repitan sin costuras). Tamaños del JPG 1K (Poly Haven) o del zip 1K (ambientCG):
+     - Madera: Poly Haven `dark_wood` (755 KB).
+     - Fieltro: ambientCG `Fabric086` (gris, se teñiría; 7,9 MB) o Poly Haven `stretch_poplin` (verde, 494 KB).
+     - Mármol: ambientCG `Marble012` (blanco, 4,7 MB) o `Marble016` (negro brillante, 4,4 MB).
+     - Cuero: ambientCG `Leather037` (marrón, 7,3 MB) o `Leather026` (negro liso, 6,8 MB).
+     - Pergamino (para rol): ambientCG `Paper006` (4,8 MB; es papel liso, no envejecido).
+     - Mazmorra: Poly Haven `medieval_blocks_06` (bloques de piedra, 514 KB).
+     - Noche de neón: Poly Haven `clean_asphalt` (698 KB) o `brick_wall_10` (ladrillo oscuro, 772 KB).
+     - Vidrio: nada útil; se dibuja por código.
+   - **Monetización (prioridad del usuario; propuesta de enero de 2027, sin implementar):**
+     - El selector en Ajustes es provisional. Con 3 temas o más, pantalla propia **Temas** (vista previa
+       grande, etiqueta Pro y candado) y en Ajustes solo el acceso. Se puede hacer antes de cobrar.
+     - Pago: compra única (no suscripción), un solo "Pro" que desbloquee todos los temas, con Google Play
+       Billing. Precio sin decidir. Librería candidata: `expo-iap` (`react-native-purchases` añade un
+       servicio externo). No funciona en Expo Go: hace falta una build de desarrollo.
+     - Sin backend: la compra queda en la cuenta de Google de quien compra y se recupera preguntando a Play
+       (`getAvailablePurchases`); añadir **Restaurar compras** y una copia local. Hay que confirmar cada
+       compra antes de 3 días o Google la reembolsa. Sin servidor no se verifica la compra, así que se
+       podría piratear: se asume para temas; el backend se revisa después.
+     - Comisión consultada el 1 de enero de 2027: en Latinoamérica, 15 % hasta 1 millón de USD al año
+       (hay que inscribirse en esa tarifa). El esquema nuevo de Google llega al resto del mundo a más
+       tardar el 30 de septiembre de 2027: revisarlo al implementar.
+     - Requisitos: cuenta de Play Console, producto creado allí y la app subida a una prueba interna.
 7. ✅ **Estadísticas:** frecuencia de cada resultado, para quien quiere comprobar que sus dados "no están
    cargados". Hecho (falta probarlo en el teléfono): 📊 en la cabecera del inicio abre `src/app/stats.tsx`.
    Solo se guardan contadores por cara (`dado:stats`), no las tiradas: d4, d6, d8, d10, d12, d20, moneda y
@@ -194,5 +231,5 @@ el teléfono (diciembre de 2026).
   no dibuja la sombra del número. Medido tras el cambio: d20 ~41 fps de promedio en 10 tiradas; el d12
   se da por bueno (~50 fps o más). Se deja así. Si en el futuro hiciera falta más: un solo `Canvas` para todos los dados (hoy es uno por
   dado) o fichas planas desde 3 dados d12/d20.
-- Siguiente paso sugerido: probar en el teléfono las estadísticas (7); después, temas (6) y, con la versión casi definitiva, el APK de `preview` y la ficha de Play Store. Sin publicar hasta entonces y sin backend: todo
+- Siguiente paso sugerido: más temas (6) y la pantalla de Temas; después, con la versión casi definitiva, el APK de `preview` y la ficha de Play Store. Sin publicar hasta entonces y sin backend: todo
   se guarda en el teléfono (`AsyncStorage`).

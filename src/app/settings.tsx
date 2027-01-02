@@ -5,12 +5,14 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-nat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { Palette } from '@/constants/dice-theme';
+import { THEME_IDS, ThemeId, THEMES } from '@/constants/themes';
 import { useDiceSound } from '@/hooks/use-dice-sound';
 import { useSettings } from '@/hooks/use-settings';
 import { useStrings } from '@/i18n';
 import { notify, selection, setHapticsEnabled } from '@/lib/haptics';
 import { clearHistory, Volume, VOLUMES } from '@/lib/storage';
+import { ScreenBackground } from '@/components/screen-background';
+import { themed, usePalette } from '@/hooks/use-theme';
 
 /** Fila con un título, una ayuda y un interruptor. `value` es `null` mientras se lee el ajuste. */
 function SwitchRow({
@@ -24,6 +26,8 @@ function SwitchRow({
   value: boolean | null;
   onChange: (value: boolean) => void;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   return (
     <View style={styles.row}>
       <View style={styles.rowText}>
@@ -35,8 +39,8 @@ function SwitchRow({
         disabled={value === null}
         onValueChange={onChange}
         accessibilityLabel={title}
-        trackColor={{ false: 'rgba(255, 255, 255, 0.18)', true: Palette.goldDark }}
-        thumbColor={value === false ? '#d9d4c4' : Palette.gold}
+        trackColor={{ false: 'rgba(255, 255, 255, 0.18)', true: palette.accentDark }}
+        thumbColor={value === false ? '#d9d4c4' : palette.accent}
       />
     </View>
   );
@@ -56,6 +60,7 @@ function VolumeRow({
   dim: boolean;
   onChange: (value: Volume) => void;
 }) {
+  const styles = useStyles();
   return (
     <View style={[styles.volumeRow, dim && { opacity: 0.45 }]}>
       <Text style={styles.rowTitle}>{title}</Text>
@@ -80,7 +85,58 @@ function VolumeRow({
   );
 }
 
+/** Elegir tema: cada opción enseña su fondo, un dado y su color de acento. */
+function ThemeRow({
+  title,
+  names,
+  value,
+  onChange,
+}: {
+  title: string;
+  names: Record<ThemeId, string>;
+  value: ThemeId | null;
+  onChange: (value: ThemeId) => void;
+}) {
+  const styles = useStyles();
+  return (
+    <View style={styles.volumeRow}>
+      <Text style={styles.rowTitle}>{title}</Text>
+      <View style={styles.themes} accessibilityRole="radiogroup">
+        {THEME_IDS.map((id) => {
+          const on = value === id;
+          const { background, die, palette } = THEMES[id];
+          return (
+            <Pressable
+              key={id}
+              onPress={() => onChange(id)}
+              disabled={value === null}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={`${title}: ${names[id]}`}
+              style={[styles.themeOption, on && styles.themeOptionOn]}>
+              <LinearGradient colors={background.colors} locations={background.locations} style={styles.themeSwatch}>
+                <LinearGradient
+                  colors={die.face}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={[styles.themeDie, { borderColor: die.rim }]}>
+                  {[0, 1, 2].map((i) => (
+                    <View key={i} style={[styles.themePip, { backgroundColor: die.pip[1], left: 5 + i * 8, top: 5 + i * 8 }]} />
+                  ))}
+                </LinearGradient>
+                <View style={[styles.themeAccent, { backgroundColor: palette.accent }]} />
+              </LinearGradient>
+              <Text style={[styles.themeName, on && styles.themeNameOn]}>{names[id]}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 export default function SettingsScreen() {
+  const styles = useStyles();
   const t = useStrings();
   const insets = useSafeAreaInsets();
   const { settings, update } = useSettings();
@@ -119,6 +175,11 @@ export default function SettingsScreen() {
     update({ showHistory: value });
   }
 
+  function chooseTheme(theme: ThemeId) {
+    selection();
+    update({ theme });
+  }
+
   async function clear() {
     setConfirming(false);
     notify('success');
@@ -127,7 +188,7 @@ export default function SettingsScreen() {
   }
 
   return (
-    <LinearGradient colors={[Palette.bgTop, Palette.bgMid, Palette.bgBottom]} style={{ flex: 1 }}>
+    <ScreenBackground style={{ flex: 1 }}>
       <ScrollView
         contentContainerStyle={[styles.screen, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}
         showsVerticalScrollIndicator={false}>
@@ -146,6 +207,15 @@ export default function SettingsScreen() {
         </View>
 
         <View style={styles.card}>
+          <ThemeRow
+            title={t.settings.themeTitle}
+            names={t.settings.themes}
+            value={settings ? settings.theme : null}
+            onChange={chooseTheme}
+          />
+
+          <View style={styles.divider} />
+
           <SwitchRow
             title={t.settings.soundTitle}
             help={t.settings.soundHelp}
@@ -212,29 +282,29 @@ export default function SettingsScreen() {
         onCancel={() => setConfirming(false)}
         onConfirm={clear}
       />
-    </LinearGradient>
+    </ScreenBackground>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((palette) => StyleSheet.create({
   screen: { flexGrow: 1, paddingHorizontal: 20, gap: 22 },
   backButton: { paddingVertical: 8, alignSelf: 'flex-start' },
-  backText: { color: Palette.text, fontSize: 16, fontWeight: '600' },
+  backText: { color: palette.text, fontSize: 16, fontWeight: '600' },
   header: { gap: 8 },
-  kicker: { color: Palette.gold, fontSize: 12, fontWeight: '700', letterSpacing: 3 },
-  title: { color: Palette.text, fontSize: 34, fontWeight: '800', lineHeight: 40 },
+  kicker: { color: palette.accent, fontSize: 12, fontWeight: '700', letterSpacing: 3 },
+  title: { color: palette.text, fontSize: 34, fontWeight: '800', lineHeight: 40 },
   card: {
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 22,
-    backgroundColor: Palette.card,
+    backgroundColor: palette.card,
     borderWidth: 1.5,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 },
   rowText: { flex: 1, gap: 4 },
-  rowTitle: { color: Palette.text, fontSize: 18, fontWeight: '800' },
-  rowHelp: { color: Palette.textMuted, fontSize: 13, lineHeight: 18 },
+  rowTitle: { color: palette.text, fontSize: 18, fontWeight: '800' },
+  rowHelp: { color: palette.textMuted, fontSize: 13, lineHeight: 18 },
   volumeRow: { gap: 10, paddingBottom: 14 },
   segments: { flexDirection: 'row', gap: 8 },
   segment: {
@@ -244,14 +314,31 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
     backgroundColor: 'rgba(255, 255, 255, 0.04)',
   },
-  segmentOn: { borderColor: Palette.gold, backgroundColor: Palette.gold },
-  segmentText: { color: Palette.text, fontSize: 14, fontWeight: '800' },
-  segmentTextOn: { color: '#2b1d00' },
-  divider: { height: 1, backgroundColor: Palette.cardBorder },
+  segmentOn: { borderColor: palette.accent, backgroundColor: palette.accent },
+  segmentText: { color: palette.text, fontSize: 14, fontWeight: '800' },
+  segmentTextOn: { color: palette.onAccent },
+  themes: { flexDirection: 'row', gap: 10 },
+  themeOption: {
+    flex: 1,
+    gap: 6,
+    padding: 6,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderColor: palette.cardBorder,
+    alignItems: 'center',
+  },
+  themeOptionOn: { borderColor: palette.accent, backgroundColor: palette.accentSoft },
+  themeSwatch: { alignSelf: 'stretch', height: 72, borderRadius: 12, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  themeDie: { width: 31, height: 31, borderRadius: 7, borderWidth: 1, overflow: 'hidden' },
+  themePip: { position: 'absolute', width: 5, height: 5, borderRadius: 3 },
+  themeAccent: { width: 34, height: 5, borderRadius: 3 },
+  themeName: { color: palette.textMuted, fontSize: 14, fontWeight: '800' },
+  themeNameOn: { color: palette.text },
+  divider: { height: 1, backgroundColor: palette.cardBorder },
   clearButton: { paddingVertical: 16, alignItems: 'center' },
   clearText: { color: '#ff8f84', fontSize: 16, fontWeight: '700' },
-  clearTextDone: { color: Palette.textMuted },
-});
+  clearTextDone: { color: palette.textMuted },
+}));

@@ -298,3 +298,119 @@ export function dieSides(
   }
   return sides;
 }
+
+/**
+ * Reflejo del cubo en una mesa brillante: el mismo cubo visto en espejo respecto al plano de la mesa
+ * (`y = size / 2`, bajo el dado en reposo). `(ox, oy)` es el centro del dado en el suelo; al saltar
+ * `lift` px, el reflejo baja lo mismo y se apaga. `faceVisible` lleva ya la opacidad de cada cara.
+ */
+export function reflectionSides(
+  rx: number,
+  ry: number,
+  rz: number,
+  size: number,
+  ox: number,
+  oy: number,
+  lift: number,
+  strength: number,
+): SideInfo[] {
+  'worklet';
+  // y' = size - y: espejo respecto a y = size / 2, antes de inclinar la cámara.
+  const mirror = identity();
+  mirror[5] = -1;
+  mirror[13] = size;
+  const base = mul(mul(rotX(-DEFAULT_TILT), mirror), mul(mul(rotY(ry), rotX(rx)), rotZ(rz)));
+  const viewport = mul(translate(ox, oy + lift, 0), perspective(size * CAMERA));
+  const depth = size / 2;
+  const camera = size * CAMERA;
+  const fade = strength * Math.max(0, 1 - lift / size);
+  const sides: SideInfo[] = [];
+  for (let i = 0; i < 6; i++) {
+    const model = mul(base, FACE_ROT[i]);
+    const nx = model[8];
+    const ny = model[9];
+    const nz = model[10];
+    // El cubo reflejado no está en el origen: la cara se ve si su normal apunta hacia la cámara desde su centro.
+    const toCamera = nz * camera - (nx * model[12] + ny * model[13] + nz * model[14]) - depth;
+    const face = slideAlongZ(mul(viewport, model), depth);
+    const dot = nx * LIGHT[0] - ny * LIGHT[1] + nz * LIGHT[2];
+    const visible = toCamera > 0 ? fade : 0;
+    sides.push({
+      face,
+      core: face,
+      brightness: Math.min(1, Math.max(0, 0.3 + 0.7 * dot)),
+      faceVisible: visible,
+      coreVisible: 0,
+    });
+  }
+  return sides;
+}
+
+/**
+ * Reflejo de un poliedro en la mesa: sus caras visibles en espejo, reunidas en dos trazados SVG (uno por
+ * tono). Dibujar dos trazados cuesta mucho menos que repetir el dado cara a cara. `floor` es la altura del
+ * centro sobre la mesa (px); `tones` dice el tono (0 o 1) de cada cara y, sin él, manda la luz que recibe.
+ */
+export function polyReflection(
+  vertices: Vec3[],
+  faces: { normal: Vec3; dist: number; vertexIds: number[] }[],
+  tones: number[] | null,
+  scale: number,
+  floor: number,
+  rx: number,
+  ry: number,
+  rz: number,
+  size: number,
+  ox: number,
+  oy: number,
+  lift: number,
+  tilt: number,
+): [string, string] {
+  'worklet';
+  const camera = rotX(-tilt);
+  const orientation = mul(mul(rotY(ry), rotX(rx)), rotZ(rz));
+  // y' = 2·floor - y: espejo respecto a la mesa, antes de inclinar la cámara.
+  const mirror = identity();
+  mirror[5] = -1;
+  mirror[13] = 2 * floor;
+  const m = mul(mul(camera, mirror), orientation);
+  const upright = mul(camera, orientation);
+  const distance = size * CAMERA;
+
+  const points: string[] = [];
+  for (let i = 0; i < vertices.length; i++) {
+    const x = vertices[i][0] * scale;
+    const y = vertices[i][1] * scale;
+    const z = vertices[i][2] * scale;
+    const w = 1 - (m[2] * x + m[6] * y + m[10] * z + m[14]) / distance;
+    const px = ox + (m[0] * x + m[4] * y + m[8] * z + m[12]) / w;
+    const py = oy + lift + (m[1] * x + m[5] * y + m[9] * z + m[13]) / w;
+    points.push(`${Math.round(px * 10) / 10} ${Math.round(py * 10) / 10}`);
+  }
+
+  // Un `M` suelto no dibuja nada y evita un trazado vacío cuando un tono no tiene ninguna cara visible.
+  const paths: [string, string] = ['M 0 0 ', 'M 0 0 '];
+  for (let i = 0; i < faces.length; i++) {
+    const a = faces[i].normal[0];
+    const b = faces[i].normal[1];
+    const c = faces[i].normal[2];
+    const nx = m[0] * a + m[4] * b + m[8] * c;
+    const ny = m[1] * a + m[5] * b + m[9] * c;
+    const nz = m[2] * a + m[6] * b + m[10] * c;
+    const plane = faces[i].dist * scale + nx * m[12] + ny * m[13] + nz * m[14];
+    if (nz * distance - plane <= 0) continue;
+    let tone = tones ? tones[i] : 0;
+    if (!tones) {
+      const lit =
+        (upright[0] * a + upright[4] * b + upright[8] * c) * LIGHT[0] +
+        (upright[1] * a + upright[5] * b + upright[9] * c) * LIGHT[1] +
+        (upright[2] * a + upright[6] * b + upright[10] * c) * LIGHT[2];
+      tone = lit > 0.35 ? 0 : 1;
+    }
+    const ids = faces[i].vertexIds;
+    let path = `M ${points[ids[0]]}`;
+    for (let k = 1; k < ids.length; k++) path += ` L ${points[ids[k]]}`;
+    paths[tone] += `${path} Z `;
+  }
+  return paths;
+}

@@ -9,7 +9,6 @@ import { GamePanel } from '@/components/game-panels';
 import { HoldDice } from '@/components/hold-dice';
 import { PlayerStrip } from '@/components/player-strip';
 import { ScoreSheet } from '@/components/score-sheet';
-import { Palette } from '@/constants/dice-theme';
 import { useDiceSound } from '@/hooks/use-dice-sound';
 import { MatchControl, useMatch } from '@/hooks/use-match';
 import { usePlayers } from '@/hooks/use-players';
@@ -35,10 +34,13 @@ import {
   NEW_TURN,
   YAHTZEE_ROLLS,
 } from '@/lib/games';
+import { ScreenBackground } from '@/components/screen-background';
+import { themed, usePalette } from '@/hooks/use-theme';
 
 type Phase = 'idle' | 'shaking' | 'landing';
 
 export default function GameScreen() {
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const t = useStrings();
   const game = gameById(id) ?? GAMES[0];
@@ -48,13 +50,15 @@ export default function GameScreen() {
 
   // Hasta saber quién juega y cómo va la partida no se enseña la mesa: evita un parpadeo sin franja de jugadores.
   if (!players || !control.ready) {
-    return <LinearGradient colors={[Palette.bgTop, Palette.bgMid, Palette.bgBottom]} style={styles.screen} />;
+    return <ScreenBackground style={styles.screen} />;
   }
   // `key` reinicia la mesa si se cambia de juego sin salir de la pantalla.
   return <GameTable key={game.id} game={game} control={control} />;
 }
 
 function GameTable({ game, control }: { game: Game; control: MatchControl }) {
+  const palette = usePalette();
+  const styles = useStyles();
   const t = useStrings();
   const insets = useSafeAreaInsets();
   const { match, apply, latest, restart } = control;
@@ -360,8 +364,7 @@ function GameTable({ game, control }: { game: Game; control: MatchControl }) {
   }
 
   return (
-    <LinearGradient
-      colors={[Palette.bgTop, Palette.bgMid, Palette.bgBottom]}
+    <ScreenBackground
       style={[styles.screen, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 20 }]}>
       <View style={styles.topBar}>
         <Pressable
@@ -438,11 +441,11 @@ function GameTable({ game, control }: { game: Game; control: MatchControl }) {
           accessibilityLabel={label}
           style={({ pressed }) => [styles.cta, pressed && { transform: [{ scale: 0.97 }] }]}>
           <LinearGradient
-            colors={rolling ? ['#6b6240', '#524a2f'] : enabled ? [Palette.gold, Palette.goldDark] : ['#4b5a55', '#3a4642']}
+            colors={rolling ? palette.ctaBusy : enabled ? palette.cta : palette.ctaOff}
             style={StyleSheet.absoluteFill}
           />
           <Text
-            style={[styles.ctaText, !enabled && !rolling && { color: Palette.textMuted }]}
+            style={[styles.ctaText, !enabled && !rolling && { color: palette.textMuted }]}
             numberOfLines={1}
             adjustsFontSizeToFit>
             {label}
@@ -462,15 +465,15 @@ function GameTable({ game, control }: { game: Game; control: MatchControl }) {
           onClose={() => setSheet(null)}
         />
       )}
-    </LinearGradient>
+    </ScreenBackground>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((palette) => StyleSheet.create({
   screen: { flex: 1, paddingHorizontal: 20 },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   backButton: { paddingVertical: 8 },
-  backText: { color: Palette.text, fontSize: 16, fontWeight: '600' },
+  backText: { color: palette.text, fontSize: 16, fontWeight: '600' },
   topRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   modeText: { fontSize: 13, fontWeight: '800', letterSpacing: 1.5 },
   soundButton: {
@@ -479,9 +482,9 @@ const styles = StyleSheet.create({
     borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Palette.card,
+    backgroundColor: palette.card,
     borderWidth: 1,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
   },
   soundIcon: { fontSize: 18 },
   table: { flex: 1, alignItems: 'center', justifyContent: 'center' },
@@ -501,10 +504,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    backgroundColor: Palette.card,
+    backgroundColor: palette.card,
   },
-  secondaryText: { color: Palette.text, fontSize: 16, fontWeight: '800' },
+  secondaryText: { color: palette.text, fontSize: 16, fontWeight: '800' },
   cta: {
+    borderWidth: palette.ctaBorderWidth,
+    borderColor: palette.ctaBorder,
     flex: 1.7,
     height: 62,
     borderRadius: 31,
@@ -512,5 +517,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ctaText: { color: '#2b1d00', fontSize: 18, fontWeight: '800', letterSpacing: 0.5 },
-});
+  ctaText: { color: palette.ctaText, fontSize: 18, fontWeight: '800', letterSpacing: 0.5 },
+}));

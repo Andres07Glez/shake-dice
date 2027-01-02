@@ -4,10 +4,10 @@ import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { layoutFor } from '@/components/dice-layout';
 import { DIE_2D_BOX } from '@/components/die-2d';
 import { Die } from '@/components/die';
-import { Palette } from '@/constants/dice-theme';
 import { useStrings } from '@/i18n';
 import { FLAT_FROM_COUNT } from '@/lib/dice3d';
 import { KINDS } from '@/lib/dice-kinds';
+import { usePalette } from '@/hooks/use-theme';
 
 type Props = {
   values: number[];
@@ -30,6 +30,7 @@ type Props = {
  * se mueven los que no están retenidos. Tocar un dado lo retiene (anillo de color y etiqueta).
  */
 export function HoldDice({ values, rollKeys, held, locked, shaking, interactive, accent, onToggle, onLanded }: Props) {
+  const palette = usePalette();
   const t = useStrings();
   const { width } = useWindowDimensions();
   const count = values.length;
@@ -93,8 +94,8 @@ export function HoldDice({ values, rollKeys, held, locked, shaking, interactive,
             {on && (
               <View
                 pointerEvents="none"
-                style={[styles.tag, { bottom: Math.max(0, ringY - 2), backgroundColor: fixed ? Palette.cardBorder : accent }]}>
-                <Text style={[styles.tagText, fixed && { color: Palette.text }]} allowFontScaling={false}>
+                style={[styles.tag, { bottom: Math.max(0, ringY - 2), backgroundColor: fixed ? palette.cardBorder : accent }]}>
+                <Text style={[styles.tagText, fixed && { color: palette.text }]} allowFontScaling={false}>
                   {fixed ? t.dieState.locked : t.dieState.held}
                 </Text>
               </View>

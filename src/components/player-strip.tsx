@@ -1,8 +1,8 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Palette } from '@/constants/dice-theme';
 import { useStrings } from '@/i18n';
 import { FARKLE_TARGET, isFinished, Match, roundOf, totals, winners } from '@/lib/match';
+import { themed, usePalette } from '@/hooks/use-theme';
 
 type Props = {
   match: Match;
@@ -14,6 +14,8 @@ type Props = {
 
 /** Franja sobre la mesa: ronda, de quién es el turno y los jugadores con sus puntos. Al tocarla se abre el marcador. */
 export function PlayerStrip({ match, actor, accent, onPress }: Props) {
+  const palette = usePalette();
+  const styles = useStyles();
   const t = useStrings();
   const points = totals(match);
   const finished = isFinished(match);
@@ -36,7 +38,7 @@ export function PlayerStrip({ match, actor, accent, onPress }: Props) {
         accessibilityLabel={`${t.match.openScoreboard}. ${t.match.round(roundOf(match))}. ${status}`}
         style={styles.head}>
         <Text style={styles.round}>{t.match.round(roundOf(match))}</Text>
-        <Text style={[styles.status, (finished || lastRound) && { color: Palette.gold }]} numberOfLines={1}>
+        <Text style={[styles.status, (finished || lastRound) && { color: palette.accent }]} numberOfLines={1}>
           {status}
         </Text>
         <Text style={[styles.chevron, { color: accent }]}>›</Text>
@@ -51,7 +53,7 @@ export function PlayerStrip({ match, actor, accent, onPress }: Props) {
               accessibilityRole="button"
               accessibilityLabel={points ? `${name}: ${t.match.points(points[i])}` : name}
               style={[styles.chip, on && { borderColor: accent, backgroundColor: `${accent}2e` }]}>
-              <Text style={[styles.name, on && { color: Palette.text }]} numberOfLines={1}>
+              <Text style={[styles.name, on && { color: palette.text }]} numberOfLines={1}>
                 {name}
               </Text>
               {points && <Text style={[styles.points, on && { color: accent }]}>{points[i]}</Text>}
@@ -63,11 +65,11 @@ export function PlayerStrip({ match, actor, accent, onPress }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((palette) => StyleSheet.create({
   wrap: { gap: 8, paddingTop: 10 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  round: { color: Palette.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 2 },
-  status: { flex: 1, color: Palette.text, fontSize: 14, fontWeight: '800' },
+  round: { color: palette.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 2 },
+  status: { flex: 1, color: palette.text, fontSize: 14, fontWeight: '800' },
   chevron: { fontSize: 22, fontWeight: '700', lineHeight: 22 },
   chips: { gap: 8 },
   chip: {
@@ -78,9 +80,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 19,
     borderWidth: 1.5,
-    borderColor: Palette.cardBorder,
-    backgroundColor: Palette.card,
+    borderColor: palette.cardBorder,
+    backgroundColor: palette.card,
   },
-  name: { color: Palette.textMuted, fontSize: 14, fontWeight: '700', maxWidth: 110 },
-  points: { color: Palette.text, fontSize: 14, fontWeight: '800' },
-});
+  name: { color: palette.textMuted, fontSize: 14, fontWeight: '700', maxWidth: 110 },
+  points: { color: palette.text, fontSize: 14, fontWeight: '800' },
+}));

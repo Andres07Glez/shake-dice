@@ -1,7 +1,7 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
+import { themed } from '@/hooks/use-theme';
 
-import { Palette } from '@/constants/dice-theme';
 
 type Props = {
   visible: boolean;
@@ -20,6 +20,7 @@ type Props = {
  * el aspecto del sistema y en la web no hace nada). Tocar fuera o el botón atrás de Android cancela.
  */
 export function ConfirmDialog({ visible, icon, title, body, cancelLabel, confirmLabel, onCancel, onConfirm }: Props) {
+  const styles = useStyles();
   return (
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onCancel}>
       <View style={styles.backdrop}>
@@ -52,7 +53,7 @@ export function ConfirmDialog({ visible, icon, title, body, cancelLabel, confirm
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((palette) => StyleSheet.create({
   backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, backgroundColor: 'rgba(0, 0, 0, 0.65)' },
   card: {
     width: '100%',
@@ -61,9 +62,9 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 22,
     borderRadius: 28,
-    backgroundColor: '#0d2f25',
+    backgroundColor: palette.sheet,
     borderWidth: 1.5,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
   },
   iconRing: {
     width: 64,
@@ -76,13 +77,13 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 143, 132, 0.14)',
   },
   icon: { fontSize: 28 },
-  title: { color: Palette.text, fontSize: 22, fontWeight: '800', textAlign: 'center' },
-  body: { color: Palette.textMuted, fontSize: 14, lineHeight: 20, textAlign: 'center' },
+  title: { color: palette.text, fontSize: 22, fontWeight: '800', textAlign: 'center' },
+  body: { color: palette.textMuted, fontSize: 14, lineHeight: 20, textAlign: 'center' },
   buttons: { flexDirection: 'row', gap: 12, marginTop: 8, alignSelf: 'stretch' },
   button: { flex: 1, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.8, transform: [{ scale: 0.97 }] },
-  cancel: { borderWidth: 1.5, borderColor: Palette.cardBorder, backgroundColor: Palette.card },
-  cancelText: { color: Palette.text, fontSize: 16, fontWeight: '800' },
+  cancel: { borderWidth: 1.5, borderColor: palette.cardBorder, backgroundColor: palette.card },
+  cancelText: { color: palette.text, fontSize: 16, fontWeight: '800' },
   confirm: { backgroundColor: '#c4473c' },
   confirmText: { color: '#fff6f4', fontSize: 16, fontWeight: '800' },
-});
+}));

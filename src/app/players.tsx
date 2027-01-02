@@ -1,4 +1,3 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useRef } from 'react';
 import {
@@ -14,17 +13,20 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Palette } from '@/constants/dice-theme';
 import { useKeyboardInset } from '@/hooks/use-keyboard-inset';
 import { usePlayers } from '@/hooks/use-players';
 import { useStrings } from '@/i18n';
 import { selection } from '@/lib/haptics';
 import { MAX_NAME_LENGTH, MAX_PLAYERS, MIN_MATCH_PLAYERS } from '@/lib/match';
+import { ScreenBackground } from '@/components/screen-background';
+import { themed, usePalette } from '@/hooks/use-theme';
 
 const COUNTS = Array.from({ length: MAX_PLAYERS }, (_, i) => i + 1);
 
 /** Quién juega: cuántos y cómo se llaman. Con 2 o más, los juegos llevan turnos y marcador. */
 export default function PlayersScreen() {
+  const palette = usePalette();
+  const styles = useStyles();
   const t = useStrings();
   const insets = useSafeAreaInsets();
   const { names, setCount, setName } = usePlayers();
@@ -57,7 +59,7 @@ export default function PlayersScreen() {
   }
 
   return (
-    <LinearGradient colors={[Palette.bgTop, Palette.bgMid, Palette.bgBottom]} style={{ flex: 1 }}>
+    <ScreenBackground style={{ flex: 1 }}>
       <View style={{ flex: 1, paddingBottom: keyboard.padding }} onLayout={keyboard.onRootLayout}>
         <ScrollView
           ref={scrollRef}
@@ -123,12 +125,12 @@ export default function PlayersScreen() {
                   }}
                   maxLength={MAX_NAME_LENGTH}
                   placeholder={t.players.defaultName(i + 1)}
-                  placeholderTextColor={Palette.textMuted}
+                  placeholderTextColor={palette.textMuted}
                   accessibilityLabel={t.players.nameLabel(i + 1)}
                   autoCapitalize="words"
                   autoCorrect={false}
                   returnKeyType="done"
-                  selectionColor={Palette.gold}
+                  selectionColor={palette.accent}
                   style={styles.input}
                 />
               ))}
@@ -136,28 +138,28 @@ export default function PlayersScreen() {
           )}
         </ScrollView>
       </View>
-    </LinearGradient>
+    </ScreenBackground>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((palette) => StyleSheet.create({
   screen: { flexGrow: 1, paddingHorizontal: 20, gap: 22 },
   backButton: { paddingVertical: 8, alignSelf: 'flex-start' },
-  backText: { color: Palette.text, fontSize: 16, fontWeight: '600' },
+  backText: { color: palette.text, fontSize: 16, fontWeight: '600' },
   header: { gap: 8 },
-  kicker: { color: Palette.gold, fontSize: 12, fontWeight: '700', letterSpacing: 3 },
-  title: { color: Palette.text, fontSize: 34, fontWeight: '800', lineHeight: 40 },
+  kicker: { color: palette.accent, fontSize: 12, fontWeight: '700', letterSpacing: 3 },
+  title: { color: palette.text, fontSize: 34, fontWeight: '800', lineHeight: 40 },
   card: {
     gap: 12,
     padding: 16,
     borderRadius: 22,
-    backgroundColor: Palette.card,
+    backgroundColor: palette.card,
     borderWidth: 1.5,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
   },
-  cardTitle: { color: Palette.text, fontSize: 18, fontWeight: '800' },
-  help: { color: Palette.textMuted, fontSize: 13, lineHeight: 18 },
-  label: { color: Palette.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 2 },
+  cardTitle: { color: palette.text, fontSize: 18, fontWeight: '800' },
+  help: { color: palette.textMuted, fontSize: 13, lineHeight: 18 },
+  label: { color: palette.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 2 },
   segments: { flexDirection: 'row', gap: 8 },
   segment: {
     flex: 1,
@@ -166,21 +168,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
     backgroundColor: 'rgba(255, 255, 255, 0.04)',
   },
-  segmentOn: { borderColor: Palette.gold, backgroundColor: Palette.gold },
-  segmentText: { color: Palette.text, fontSize: 16, fontWeight: '800' },
-  segmentTextOn: { color: '#2b1d00' },
+  segmentOn: { borderColor: palette.accent, backgroundColor: palette.accent },
+  segmentText: { color: palette.text, fontSize: 16, fontWeight: '800' },
+  segmentTextOn: { color: palette.onAccent },
   input: {
     height: 50,
     paddingHorizontal: 16,
     borderRadius: 16,
     borderWidth: 1.5,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
     backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    color: Palette.text,
+    color: palette.text,
     fontSize: 17,
     fontWeight: '600',
   },
-});
+}));

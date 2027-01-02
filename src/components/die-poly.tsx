@@ -15,10 +15,12 @@ import { useMemo } from 'react';
 import { Platform, View } from 'react-native';
 import { SharedValue, useDerivedValue } from 'react-native-reanimated';
 
-import { DieShadow } from '@/components/die-shadow';
+import { DieGlow, DieShadow } from '@/components/die-shadow';
 import { useDieMotion } from '@/hooks/use-die-motion';
+import { useTheme } from '@/hooks/use-theme';
+import { glassTint, withAlpha } from '@/lib/colors';
 import { DieKind, getPolyModel, PolyModel } from '@/lib/dice-kinds';
-import { DEFAULT_TILT, PolySide, polySides } from '@/lib/dice3d';
+import { DEFAULT_TILT, polyReflection, PolySide, polySides } from '@/lib/dice3d';
 import { PolyFace } from '@/lib/polyhedra';
 
 type Props = {
@@ -39,7 +41,20 @@ type Props = {
 
 const FONT_FAMILY = Platform.select({ ios: 'Helvetica', default: 'sans-serif' });
 const TEXT_COLOR = '#fffdf6';
-const SHADE_COLOR = '#1a0f00';
+
+/** Cómo se remata cada cara según el acabado del tema. */
+type Finish = {
+  /** Paradas del degradado de la cara (el vidrio lleva tres colores: brillo, color y fondo). */
+  positions?: number[];
+  edge: string;
+  shade: string;
+  /** Filo claro del anillo de la moneda. */
+  ring: string;
+};
+const FINISHES: Record<'solid' | 'glass', Finish> = {
+  solid: { edge: 'rgba(25, 12, 0, 0.6)', shade: '#1a0f00', ring: 'rgba(255,244,214,0.6)' },
+  glass: { positions: [0, 0.36, 1], edge: 'rgba(225, 246, 255, 0.8)', shade: '#020b16', ring: 'rgba(225, 246, 255, 0.8)' },
+};
 /** Radio del anillo de la moneda, en fracción del radio de la cara, y cuánto del radio puede ocupar el texto dentro de él. */
 const RING_RADIUS = 0.86;
 const RING_TEXT_FIT = 0.78;
@@ -109,8 +124,9 @@ type FaceProps = {
   face: PolyFace;
   index: number;
   sides: SharedValue<PolySide[]>;
-  /** Colores [claro, oscuro] de esta cara. */
-  colors: [string, string];
+  /** Colores del degradado de esta cara, de claro a oscuro. */
+  colors: string[];
+  finish: Finish;
   /** Radio (px) del anillo grabado de la cara, o `null` si no lleva. */
   ring: number | null;
   scale: number;
@@ -121,7 +137,7 @@ type FaceProps = {
   engraved: boolean;
 };
 
-function PolyFaceView({ face, index, sides, colors, ring, scale, size, font, labels, engraved }: FaceProps) {
+function PolyFaceView({ face, index, sides, colors, finish, ring, scale, size, font, labels, engraved }: FaceProps) {
   // Las caras traseras llevan una matriz fuera del lienzo (ver `HIDDEN_MATRIX`), así que no hace falta
   // una opacidad aparte: Skia descarta sus trazos sin dibujarlos.
   const matrix = useDerivedValue(() => sides.value[index].matrix);
@@ -140,15 +156,15 @@ function PolyFaceView({ face, index, sides, colors, ring, scale, size, font, lab
   return (
     <Group matrix={matrix}>
       <Path path={path}>
-        <LinearGradient start={vec(-reach, -reach)} end={vec(reach, reach)} colors={colors} />
+        <LinearGradient start={vec(-reach, -reach)} end={vec(reach, reach)} colors={colors} positions={finish.positions} />
       </Path>
-      <Path path={path} color={SHADE_COLOR} opacity={shade} />
+      <Path path={path} color={finish.shade} opacity={shade} />
 
       {/* Anillo grabado: una sombra desplazada y un filo claro encima, como el relieve de una moneda */}
       {ring !== null && (
         <>
           <Circle cx={lift} cy={lift} r={ring} style="stroke" strokeWidth={ringWidth} color="rgba(0,0,0,0.35)" />
-          <Circle cx={0} cy={0} r={ring} style="stroke" strokeWidth={ringWidth} color="rgba(255,244,214,0.6)" />
+          <Circle cx={0} cy={0} r={ring} style="stroke" strokeWidth={ringWidth} color={finish.ring} />
         </>
       )}
 
@@ -172,14 +188,50 @@ function PolyFaceView({ face, index, sides, colors, ring, scale, size, font, lab
         </Group>
       ))}
 
-      {/* Filo oscuro en las aristas, con la unión redondeada para suavizar las esquinas */}
-      <Path
-        path={path}
-        style="stroke"
-        strokeWidth={outline}
-        strokeJoin="round"
-        color="rgba(25, 12, 0, 0.6)"
-      />
+      {/* Filo en las aristas (oscuro, o claro en vidrio), con la unión redondeada para suavizar las esquinas */}
+      <Path path={path} style="stroke" strokeWidth={outline} strokeJoin="round" color={finish.edge} />
+    </Group>
+  );
+}
+
+type ReflectionProps = {
+  model: PolyModel;
+  /** Tono de cada cara (0 o 1), o `null` para repartirlos según la luz. */
+  tones: number[] | null;
+  /** Color de cada tono. */
+  colors: [string, string];
+  scale: number;
+  size: number;
+  tilt: number;
+  rx: SharedValue<number>;
+  ry: SharedValue<number>;
+  rz: SharedValue<number>;
+  lift: SharedValue<number>;
+  cx: number;
+  cy: number;
+  strength: number;
+};
+
+/** Reflejo del dado en la mesa de vidrio: dos rellenos y sus filos, sin números. */
+function PolyReflection({ model, tones, colors, scale, size, tilt, rx, ry, rz, lift, cx, cy, strength }: ReflectionProps) {
+  const faces = useMemo(
+    () => model.poly.faces.map(({ normal, dist, vertexIds }) => ({ normal, dist, vertexIds })),
+    [model],
+  );
+  const { vertices, rest } = model.poly;
+  const paths = useDerivedValue(() =>
+    polyReflection(vertices, faces, tones, scale, rest * scale, rx.value, ry.value, rz.value, size, cx, cy, lift.value, tilt),
+  );
+  const first = useDerivedValue(() => paths.value[0]);
+  const second = useDerivedValue(() => paths.value[1]);
+  const opacity = useDerivedValue(() => strength * Math.max(0, 1 - lift.value / size));
+
+  return (
+    <Group opacity={opacity}>
+      <Path path={first} color={colors[0]} />
+      <Path path={second} color={colors[1]} />
+      <Path path={first} style="stroke" strokeWidth={1} color="#e1f6ff" />
+      <Path path={second} style="stroke" strokeWidth={1} color="#e1f6ff" />
     </Group>
   );
 }
@@ -214,11 +266,32 @@ export function DiePoly({
     onLanded,
   });
 
+  // Colores de cada cara. En vidrio se tiñen con el color propio del dado; la moneda toma los del tema.
+  const theme = useTheme();
+  const glass = theme.finish === 'glass';
+  const finish = FINISHES[theme.finish];
+  const { reflection, glow } = theme.die;
+  const coin = kind.shape === 'coin';
+  const own = model.poly.faces.map((_, i) => kind.faceColors?.[model.faceValue[i]]);
+  const base = own.map((colors) => (coin && theme.coin ? (colors ? theme.coin.face : theme.coin.rim) : (colors ?? kind.colors)));
+  const faceColors = base.map((colors) => (glass ? glassTint(colors) : colors));
+
+  // El sí/no tiene dos colores de cara: el reflejo los separa. Los demás van de un color, con luz y sombra.
+  const first = own.find(Boolean);
+  const twoColors = !coin && first !== undefined;
+  const tones = twoColors ? own.map((colors) => (colors?.[0] === first[0] ? 0 : 1)) : null;
+  const main = coin && theme.coin ? theme.coin.face : kind.colors;
+  const toneColors: [string, string] = twoColors
+    ? [glassTint(first)[1], glassTint(own.find((colors) => colors && colors[0] !== first[0]) ?? first)[1]]
+    : [glassTint(main)[0], glassTint(main)[2]];
+  // La luz bajo el dado toma su color; la moneda y el sí/no, la del tema.
+  const glowColor = glow && (coin || twoColors ? glow : withAlpha(kind.colors[0], 0.6));
+
   // Misma caja y mismo lienzo que el cubo, para que ambos encajen igual en la mesa.
   const boxW = size * 1.5;
   const boxH = size * 1.85;
   const canvasW = size * 1.9;
-  const canvasH = size * 3.1;
+  const canvasH = size * (reflection > 0 ? 3.5 : 3.1);
   const cx = canvasW / 2;
   const cy = size * 2.0;
 
@@ -241,13 +314,34 @@ export function DiePoly({
           top: boxH / 2 - cy,
         }}>
         <DieShadow lift={lift} span={size} cx={cx} cy={cy} ground={model.poly.rest * scale * 0.9} />
+        {glowColor && (
+          <DieGlow lift={lift} span={size} cx={cx} cy={cy} ground={model.poly.rest * scale * 1.1} color={glowColor} />
+        )}
+        {reflection > 0 && (
+          <PolyReflection
+            model={model}
+            tones={tones}
+            colors={toneColors}
+            scale={scale}
+            size={size}
+            tilt={tilt}
+            rx={rx}
+            ry={ry}
+            rz={rz}
+            lift={lift}
+            cx={cx}
+            cy={cy}
+            strength={reflection}
+          />
+        )}
         {model.poly.faces.map((face, i) => (
           <PolyFaceView
             key={i}
             face={face}
             index={i}
             sides={sides}
-            colors={kind.faceColors?.[model.faceValue[i]] ?? kind.colors}
+            colors={faceColors[i]}
+            finish={finish}
             ring={kind.ring && !Number.isNaN(model.faceValue[i]) ? model.poly.faces[i].inradius * scale * RING_RADIUS : null}
             scale={scale}
             size={size}

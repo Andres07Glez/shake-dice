@@ -1,15 +1,15 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { Palette } from '@/constants/dice-theme';
 import { resetStats, useStats } from '@/hooks/use-stats';
 import { Strings, useStrings } from '@/i18n';
 import { notify, selection } from '@/lib/haptics';
 import { STAT_IDS, StatId, totalOf, Verdict, verdictOf } from '@/lib/stats';
+import { ScreenBackground } from '@/components/screen-background';
+import { themed, usePalette } from '@/hooks/use-theme';
 
 /** Nombre del contador: los dados van como "d6"; la moneda y el sí/no, como en `/decide`. */
 const nameOf = (t: Strings, id: StatId) =>
@@ -24,13 +24,15 @@ const faceLabel = (t: Strings, id: StatId, face: number) => {
 
 /** El veredicto lleva icono y texto, no solo color. */
 function VerdictCard({ verdict }: { verdict: Verdict }) {
+  const palette = usePalette();
+  const styles = useStyles();
   const t = useStrings();
   const { icon, title, help, color } =
     verdict.kind === 'fair'
       ? { icon: '✅', title: t.stats.fair, help: t.stats.fairHelp, color: '#7fd6a4' }
       : verdict.kind === 'uneven'
-        ? { icon: '⚠️', title: t.stats.uneven, help: t.stats.unevenHelp, color: Palette.gold }
-        : { icon: '⏳', title: t.stats.few, help: t.stats.fewHelp(verdict.missing), color: Palette.text };
+        ? { icon: '⚠️', title: t.stats.uneven, help: t.stats.unevenHelp, color: palette.accent }
+        : { icon: '⏳', title: t.stats.few, help: t.stats.fewHelp(verdict.missing), color: palette.text };
   return (
     <View style={styles.verdict}>
       <Text style={styles.verdictIcon}>{icon}</Text>
@@ -47,6 +49,7 @@ function VerdictCard({ verdict }: { verdict: Verdict }) {
  * lo que saldría con un dado perfecto.
  */
 function FrequencyChart({ id, counts }: { id: StatId; counts: number[] }) {
+  const styles = useStyles();
   const t = useStrings();
   const total = totalOf(counts);
   const expected = total / counts.length;
@@ -77,6 +80,7 @@ function FrequencyChart({ id, counts }: { id: StatId; counts: number[] }) {
 }
 
 export default function StatsScreen() {
+  const styles = useStyles();
   const t = useStrings();
   const insets = useSafeAreaInsets();
   const stats = useStats();
@@ -96,7 +100,7 @@ export default function StatsScreen() {
   }
 
   return (
-    <LinearGradient colors={[Palette.bgTop, Palette.bgMid, Palette.bgBottom]} style={{ flex: 1 }}>
+    <ScreenBackground style={{ flex: 1 }}>
       <ScrollView
         contentContainerStyle={[styles.screen, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}
         showsVerticalScrollIndicator={false}>
@@ -172,26 +176,26 @@ export default function StatsScreen() {
         onCancel={() => setConfirming(false)}
         onConfirm={clear}
       />
-    </LinearGradient>
+    </ScreenBackground>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((palette) => StyleSheet.create({
   screen: { flexGrow: 1, paddingHorizontal: 20, gap: 18 },
   backButton: { paddingVertical: 8, alignSelf: 'flex-start' },
-  backText: { color: Palette.text, fontSize: 16, fontWeight: '600' },
+  backText: { color: palette.text, fontSize: 16, fontWeight: '600' },
   header: { gap: 8 },
-  kicker: { color: Palette.gold, fontSize: 12, fontWeight: '700', letterSpacing: 3 },
-  title: { color: Palette.text, fontSize: 34, fontWeight: '800', lineHeight: 40 },
+  kicker: { color: palette.accent, fontSize: 12, fontWeight: '700', letterSpacing: 3 },
+  title: { color: palette.text, fontSize: 34, fontWeight: '800', lineHeight: 40 },
   card: {
     gap: 12,
     padding: 16,
     borderRadius: 22,
-    backgroundColor: Palette.card,
+    backgroundColor: palette.card,
     borderWidth: 1.5,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
   },
-  empty: { color: Palette.textMuted, fontSize: 15, lineHeight: 22 },
+  empty: { color: palette.textMuted, fontSize: 15, lineHeight: 22 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     minWidth: 52,
@@ -201,36 +205,36 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
     backgroundColor: 'rgba(255, 255, 255, 0.04)',
   },
-  chipOn: { borderColor: Palette.gold, backgroundColor: Palette.gold },
-  chipText: { color: Palette.text, fontSize: 15, fontWeight: '800' },
-  chipTextOn: { color: '#2b1d00' },
+  chipOn: { borderColor: palette.accent, backgroundColor: palette.accent },
+  chipText: { color: palette.text, fontSize: 15, fontWeight: '800' },
+  chipTextOn: { color: palette.onAccent },
   verdict: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
     padding: 16,
     borderRadius: 22,
-    backgroundColor: Palette.card,
+    backgroundColor: palette.card,
     borderWidth: 1.5,
-    borderColor: Palette.cardBorder,
+    borderColor: palette.cardBorder,
   },
   verdictIcon: { fontSize: 26 },
   verdictText: { flex: 1, gap: 4 },
   verdictTitle: { fontSize: 18, fontWeight: '800' },
-  help: { color: Palette.textMuted, fontSize: 13, lineHeight: 18 },
-  total: { color: Palette.text, fontSize: 18, fontWeight: '800' },
+  help: { color: palette.textMuted, fontSize: 13, lineHeight: 18 },
+  total: { color: palette.text, fontSize: 18, fontWeight: '800' },
   chart: { gap: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 22 },
-  face: { width: 40, color: Palette.text, fontSize: 14, fontWeight: '700' },
+  face: { width: 40, color: palette.text, fontSize: 14, fontWeight: '700' },
   track: { flex: 1, height: 14, justifyContent: 'center' },
   // Base recta a la izquierda y extremo redondeado, como en cualquier barra.
-  bar: { height: 14, borderTopRightRadius: 4, borderBottomRightRadius: 4, backgroundColor: Palette.goldDark },
-  expected: { position: 'absolute', top: -3, bottom: -3, width: 2, marginLeft: -1, backgroundColor: Palette.text },
-  count: { width: 76, color: Palette.text, fontSize: 13, fontWeight: '800', textAlign: 'right' },
-  percent: { color: Palette.textMuted, fontWeight: '600' },
+  bar: { height: 14, borderTopRightRadius: 4, borderBottomRightRadius: 4, backgroundColor: palette.accentDark },
+  expected: { position: 'absolute', top: -3, bottom: -3, width: 2, marginLeft: -1, backgroundColor: palette.text },
+  count: { width: 76, color: palette.text, fontSize: 13, fontWeight: '800', textAlign: 'right' },
+  percent: { color: palette.textMuted, fontWeight: '600' },
   clearButton: { paddingVertical: 12, alignItems: 'center' },
   clearText: { color: '#ff8f84', fontSize: 16, fontWeight: '700' },
-});
+}));

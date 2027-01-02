@@ -26,6 +26,8 @@ import {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { useTheme } from '@/hooks/use-theme';
+import { mix } from '@/lib/colors';
 import { selection, thump } from '@/lib/haptics';
 import {
   bulbOpacity,
@@ -76,6 +78,48 @@ const FALLBACK_COLORS: [string, string][] = [
   ['#e0584d', '#a31a14'],
 ];
 
+/** Materiales de la ruleta: oro en los temas normales y hielo (metal claro y vidrio) en el de cristal. */
+const GOLD = {
+  wall: ['#4a3006', '#e0b050', '#8a5d10', '#3d2705'],
+  wallLine: 'rgba(30, 16, 0, 0.7)',
+  base: '#2a1a03',
+  divider: 'rgba(255, 255, 255, 0.75)',
+  peg: '#f4cf6a',
+  hubRing: '#3a2506',
+  hub: ['#fbe39a', '#d9a43a', '#8a5d10'],
+  notch: 'rgba(60, 36, 4, 0.8)',
+  hubDot: '#5b3a08',
+  sheen: ['rgba(255,255,255,0.3)', 'rgba(255,255,255,0)', 'rgba(0,0,0,0.34)'],
+  bezel: ['#f8dc86', '#c8962b', '#7a520c', '#e6bf58'],
+  innerLine: 'rgba(40, 24, 0, 0.7)',
+  outerLine: 'rgba(30, 16, 0, 0.75)',
+  halo: 'rgba(255, 214, 110, 0.35)',
+  bulb: '#fff3c4',
+  pointer: ['#fbe39a', '#d9a43a', '#8a5d10'],
+  pointerLine: 'rgba(40, 24, 0, 0.8)',
+  pointerDot: ['#ff9a8f', '#d4362a', '#7e1209'],
+};
+const ICE: typeof GOLD = {
+  wall: ['#0f2d4a', '#bfe6fa', '#3f86b0', '#0b2238'],
+  wallLine: 'rgba(225, 246, 255, 0.55)',
+  base: '#0b2238',
+  divider: 'rgba(225, 246, 255, 0.85)',
+  peg: '#e8f7ff',
+  hubRing: '#0b2238',
+  hub: ['#ffffff', '#a8dcf5', '#2f7fb0'],
+  notch: 'rgba(4, 32, 47, 0.8)',
+  hubDot: '#04202f',
+  sheen: ['rgba(255,255,255,0.46)', 'rgba(255,255,255,0.04)', 'rgba(0,10,25,0.42)'],
+  bezel: ['#f4fbff', '#8fd3ff', '#235878', '#cfeeff'],
+  innerLine: 'rgba(225, 246, 255, 0.75)',
+  outerLine: 'rgba(225, 246, 255, 0.85)',
+  halo: 'rgba(143, 211, 255, 0.45)',
+  bulb: '#f4fbff',
+  pointer: ['#ffffff', '#cfeeff', '#5aa6d2'],
+  pointerLine: 'rgba(4, 32, 47, 0.85)',
+  pointerDot: ['#bfefff', '#3fb6c9', '#0f5a70'],
+};
+
 /**
  * Ruleta 3D de decisión: un disco inclinado con grosor metálico, bisel con bombillas, clavijas en cada
  * sector y una flecha que se empuja con cada clavija que pasa. Gira sin parar mientras se agita y frena
@@ -93,6 +137,9 @@ export function Wheel({
   onLanded,
   onTick,
 }: Props) {
+  const { finish: surface, die: skin } = useTheme();
+  const glass = surface === 'glass';
+  const metal = glass ? ICE : GOLD;
   const usable = labels.length >= 2;
   const names = usable ? labels : FALLBACK_LABELS;
   const palette = usable ? colors : FALLBACK_COLORS;
@@ -302,31 +349,53 @@ export function Wheel({
         <Oval x={cx - R * 1.1} y={cy - Rr * 0.55 + thickness} width={R * 2.2} height={Rr * 2.05} color="black" opacity={0.5}>
           <BlurMask blur={R * 0.12} style="normal" />
         </Oval>
+        {skin.glow && (
+          <Oval x={cx - R * 0.75} y={cy + Rr - thickness} width={R * 1.75} height={Rr * 0.62} color={skin.glow} opacity={0.7}>
+            <BlurMask blur={R * 0.16} style="normal" />
+          </Oval>
+        )}
+        {/* Reflejo en la mesa: la pared del disco, repetida justo debajo */}
+        {skin.reflection > 0 && (
+          <Group transform={[{ translateY: thickness * 1.08 }]} opacity={skin.reflection * 1.3}>
+            <Path path={shapes.wall}>
+              <LinearGradient start={vec(cx - R, 0)} end={vec(cx + R, 0)} colors={metal.wall} positions={[0, 0.32, 0.68, 1]} />
+            </Path>
+          </Group>
+        )}
 
         {/* Grosor del disco: una pared metálica con brillo vertical */}
         <Path path={shapes.wall}>
           <LinearGradient
             start={vec(cx - R, 0)}
             end={vec(cx + R, 0)}
-            colors={['#4a3006', '#e0b050', '#8a5d10', '#3d2705']}
+            colors={metal.wall}
             positions={[0, 0.32, 0.68, 1]}
           />
         </Path>
-        <Path path={shapes.wall} style="stroke" strokeWidth={line} color="rgba(30, 16, 0, 0.7)" strokeJoin="round" />
+        <Path path={shapes.wall} style="stroke" strokeWidth={line} color={metal.wallLine} strokeJoin="round" />
 
         {/* Todo lo del disco se dibuja plano y se inclina aplastándolo en vertical */}
         <Group transform={[{ translateX: cx }, { translateY: cy }, { scaleY: WHEEL_RATIO }]}>
-          <Circle r={R} color="#2a1a03" />
+          <Circle r={R} color={metal.base} />
 
           {/* Disco que gira: sectores, divisores, texto, clavijas y buje */}
           <Group transform={rotation}>
             {shapes.wedges.map((path, k) => (
               <Path key={k} path={path}>
-                <RadialGradient c={vec(0, 0)} r={R * SECTORS} colors={[palette[k][1], palette[k][0]]} />
+                {/* En vidrio, cada sector es vidrio teñido con su color: profundo en el centro y claro en el borde */}
+                <RadialGradient
+                  c={vec(0, 0)}
+                  r={R * SECTORS}
+                  colors={
+                    glass
+                      ? [mix(palette[k][1], '#031220', 0.4), mix(palette[k][0], '#ffffff', 0.22)]
+                      : [palette[k][1], palette[k][0]]
+                  }
+                />
               </Path>
             ))}
             {winner >= 0 && winner < n && <Path path={shapes.wedges[winner]} color="white" opacity={win} />}
-            <Path path={shapes.dividers} style="stroke" strokeWidth={line} color="rgba(255, 255, 255, 0.75)" />
+            <Path path={shapes.dividers} style="stroke" strokeWidth={line} color={metal.divider} />
 
             {text.items.map((item, k) => (
               <Group key={k} transform={[{ rotate: (((k + 0.5) * step) * Math.PI) / 180 }]}>
@@ -343,16 +412,16 @@ export function Wheel({
               </Group>
             ))}
 
-            <Path path={shapes.pegs} color="#f4cf6a" />
+            <Path path={shapes.pegs} color={metal.peg} />
             <Path path={shapes.pegGlints} color="rgba(255,255,255,0.9)" />
 
             {/* Buje con una muesca: así se nota que gira */}
-            <Circle r={R * HUB * 1.12} color="#3a2506" />
+            <Circle r={R * HUB * 1.12} color={metal.hubRing} />
             <Circle r={R * HUB}>
-              <RadialGradient c={vec(-R * 0.04, -R * 0.05)} r={R * HUB * 1.2} colors={['#fbe39a', '#d9a43a', '#8a5d10']} />
+              <RadialGradient c={vec(-R * 0.04, -R * 0.05)} r={R * HUB * 1.2} colors={metal.hub} />
             </Circle>
-            <Rect x={-R * 0.1} y={-R * 0.014} width={R * 0.2} height={R * 0.028} color="rgba(60, 36, 4, 0.8)" />
-            <Circle r={R * 0.045} color="#5b3a08" />
+            <Rect x={-R * 0.1} y={-R * 0.014} width={R * 0.2} height={R * 0.028} color={metal.notch} />
+            <Circle r={R * 0.045} color={metal.hubDot} />
           </Group>
 
           {/* Brillo y volumen: fijos, no giran con el disco */}
@@ -360,30 +429,30 @@ export function Wheel({
             <RadialGradient
               c={vec(-R * 0.3, -R * 0.35)}
               r={R * 1.45}
-              colors={['rgba(255,255,255,0.3)', 'rgba(255,255,255,0)', 'rgba(0,0,0,0.34)']}
+              colors={metal.sheen}
               positions={[0, 0.42, 1]}
             />
           </Circle>
 
-          {/* Bisel dorado con su filo y las bombillas */}
+          {/* Bisel metálico con su filo y las bombillas */}
           <Circle r={R * BEZEL} style="stroke" strokeWidth={R * 0.075}>
             <LinearGradient
               start={vec(-R, -R)}
               end={vec(R, R)}
-              colors={['#f8dc86', '#c8962b', '#7a520c', '#e6bf58']}
+              colors={metal.bezel}
               positions={[0, 0.35, 0.7, 1]}
             />
           </Circle>
-          <Circle r={R * SECTORS} style="stroke" strokeWidth={line} color="rgba(40, 24, 0, 0.7)" />
-          <Circle r={R} style="stroke" strokeWidth={line} color="rgba(30, 16, 0, 0.75)" />
+          <Circle r={R * SECTORS} style="stroke" strokeWidth={line} color={metal.innerLine} />
+          <Circle r={R} style="stroke" strokeWidth={line} color={metal.outerLine} />
           {[0, 1].map((group) => (
             <Group key={group} opacity={group === 0 ? bulbsA : bulbsB}>
               {bulbs
                 .filter((b) => b.group === group)
                 .map((b, i) => (
                   <Group key={i}>
-                    <Circle cx={b.x} cy={b.y} r={bulbR * 2} color="rgba(255, 214, 110, 0.35)" />
-                    <Circle cx={b.x} cy={b.y} r={bulbR} color="#fff3c4" />
+                    <Circle cx={b.x} cy={b.y} r={bulbR * 2} color={metal.halo} />
+                    <Circle cx={b.x} cy={b.y} r={bulbR} color={metal.bulb} />
                   </Group>
                 ))}
             </Group>
@@ -397,11 +466,11 @@ export function Wheel({
               </Path>
             </Group>
             <Path path={shapes.pointer}>
-              <LinearGradient start={vec(R * 0.8, -R * 0.08)} end={vec(R * 1.13, R * 0.08)} colors={['#fbe39a', '#d9a43a', '#8a5d10']} />
+              <LinearGradient start={vec(R * 0.8, -R * 0.08)} end={vec(R * 1.13, R * 0.08)} colors={metal.pointer} />
             </Path>
-            <Path path={shapes.pointer} style="stroke" strokeWidth={line} strokeJoin="round" color="rgba(40, 24, 0, 0.8)" />
+            <Path path={shapes.pointer} style="stroke" strokeWidth={line} strokeJoin="round" color={metal.pointerLine} />
             <Circle cx={R * 1.07} cy={0} r={R * 0.05}>
-              <RadialGradient c={vec(R * 1.06, -R * 0.015)} r={R * 0.06} colors={['#ff9a8f', '#d4362a', '#7e1209']} />
+              <RadialGradient c={vec(R * 1.06, -R * 0.015)} r={R * 0.06} colors={metal.pointerDot} />
             </Circle>
           </Group>
         </Group>

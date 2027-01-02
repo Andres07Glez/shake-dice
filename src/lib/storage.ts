@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { DEFAULT_THEME, THEME_IDS, ThemeId } from '../constants/themes';
 import { DecideMode, isDecideMode, MAX_FACE_LENGTH, MAX_FACES, MIN_FACES } from './decide';
 import type { GameId } from './games';
 import { clampName, MAX_PLAYERS, Match, parseMatch } from './match';
@@ -183,9 +184,17 @@ export type Settings = {
   keepAwake: boolean;
   /** Volumen de los sonidos de dados y ruleta. */
   volume: Volume;
+  /** Colores, fondo y aspecto de los dados de 6 caras (ver `src/constants/themes.ts`). */
+  theme: ThemeId;
 };
 
-export const DEFAULT_SETTINGS: Settings = { showHistory: true, haptics: true, keepAwake: true, volume: 'high' };
+export const DEFAULT_SETTINGS: Settings = {
+  showHistory: true,
+  haptics: true,
+  keepAwake: true,
+  volume: 'high',
+  theme: DEFAULT_THEME,
+};
 
 export async function loadSettings(): Promise<Settings> {
   try {
@@ -197,6 +206,7 @@ export async function loadSettings(): Promise<Settings> {
       haptics: typeof p?.haptics === 'boolean' ? p.haptics : DEFAULT_SETTINGS.haptics,
       keepAwake: typeof p?.keepAwake === 'boolean' ? p.keepAwake : DEFAULT_SETTINGS.keepAwake,
       volume: VOLUMES.find((v) => v === p?.volume) ?? DEFAULT_SETTINGS.volume,
+      theme: THEME_IDS.find((id) => id === p?.theme) ?? DEFAULT_SETTINGS.theme,
     };
   } catch {
     return DEFAULT_SETTINGS;
